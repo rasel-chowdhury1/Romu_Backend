@@ -47,6 +47,20 @@ userRoutes
     userController.getMyProfile,
   )
 
+  .patch(
+    '/me/onboarding',
+    auth(USER_ROLE.USER),
+    validateRequest(userValidation.onboardingGoalSchema),
+    userController.setOnboardingGoal,
+  )
+
+  .delete(
+    '/me',
+    auth(USER_ROLE.USER),
+    validateRequest(userValidation.deleteAccountSchema),
+    userController.deleteMyAccount,
+  )
+
   .get(
     "/all",
     auth(USER_ROLE.ADMIN),

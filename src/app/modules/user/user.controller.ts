@@ -40,11 +40,9 @@ const userCreateVarification = catchAsync(async (req, res) => {
 });
 
 const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
-  if (req?.file) {
-    req.body.avatarUrl = storeFile('profile', req?.file?.filename);
-  }
+  const uploadedAvatarUrl = req.file ? storeFile('profile', req.file.filename) : undefined;
 
-  const result = await userService.updateUser(req?.user?.userId, req.body);
+  const result = await userService.updateUser(req.user.userId, req.body, uploadedAvatarUrl);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
@@ -81,6 +79,30 @@ const getMyProfile = catchAsync(async (req, res) => {
   });
 })
 
+// "What brings you to Romù?"
+const setOnboardingGoal = catchAsync(async (req, res) => {
+  const result = await userService.setOnboardingGoal(req.user.userId, req.body.goal);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Onboarding goal saved',
+    data: result,
+  });
+});
+
+// Requires { confirm: "DELETE" } (checked by Zod).
+const deleteMyAccount = catchAsync(async (req, res) => {
+  await userService.deleteAccount(req.user.userId);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Account deleted',
+    data: null,
+  });
+});
+
 const getAllUsers = catchAsync(async (req, res) => {
   const { meta, result } = await userService.getAllUsers(req.query);
 
@@ -100,5 +122,7 @@ export const userController = {
   updateMyProfile,
   updateUserStatus,
   getMyProfile,
+  setOnboardingGoal,
+  deleteMyAccount,
   getAllUsers,
 };

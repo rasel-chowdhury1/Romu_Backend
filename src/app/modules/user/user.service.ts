@@ -8,7 +8,16 @@ import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage
 import { USER_ROLE, USER_STATUS } from './user.constants'
 import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
-import mongoose from 'mongoose'
+import mongoose, { Types } from 'mongoose'
+import { OnboardingGoal } from './user.constants'
+import { deleteFile } from '../../utils/deleteFile'
+import { Favorite } from '../favorite/favorite.model'
+import { PracticeSession } from '../practiceSession/practiceSession.model'
+import { VerificationCode } from '../verificationCode/verificationCode.model'
+import { UserDevice } from '../userDevice/userDevice.model'
+import { AuthSession } from '../authSession/authSession.model'
+import { Subscription } from '../subscription/subscription.model'
+import { Payment } from '../payment/payment.model'
 import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants'
 import { authSessionService } from '../authSession/authSession.service'
 import { TClientContext } from '../authSession/authSession.interface'
@@ -137,20 +146,26 @@ const otpVerifyAndCreateUser = async ({
 }
 
 // Fields a user may change on their own profile.
+// avatarUrl is not here: it is only set from a server-side upload, never from
+// the request body (it is later used as a file path on account deletion).
 const SELF_EDITABLE_FIELDS = [
   'name',
-  'avatarUrl',
   'language',
   'timezone',
   'country',
   'onboardingGoal',
 ] as const
 
-const updateUser = async (id: string, payload: Record<string, unknown>) => {
+const updateUser = async (
+  id: string,
+  payload: Record<string, unknown>,
+  uploadedAvatarUrl?: string,
+) => {
   const update: Record<string, unknown> = {}
   for (const field of SELF_EDITABLE_FIELDS) {
     if (payload[field] !== undefined) update[field] = payload[field]
   }
+  if (uploadedAvatarUrl) update.avatarUrl = uploadedAvatarUrl
 
   const user = await User.findByIdAndUpdate(id, update, {
     new: true,
@@ -194,10 +209,46 @@ const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
   });
 }
 
-const deleteUser = async (id: string) => {
-  const user = await User.findByIdAndDelete(id);
-  return user;
-};
+const setOnboardingGoal = async (userId: string, goal: OnboardingGoal) => {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { onboardingGoal: goal },
+    { new: true, runValidators: true },
+  )
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, 'User not found')
+  }
+  return user
+}
+
+// ⚛ Hard delete (SPEC: GDPR). Removes everything that belongs to the user;
+// subscriptions and payments are kept with userId = null (tax records).
+// Used by DELETE /users/me and the unverified-user cleanup job.
+const deleteAccount = async (userId: string | Types.ObjectId) => {
+  const avatarUrl = await mongoose.connection.transaction(async (session) => {
+    const user = await User.findById(userId).session(session)
+    if (!user) {
+      throw new AppError(httpStatus.NOT_FOUND, 'User not found')
+    }
+
+    const byUser = { userId: user._id }
+    const opts = { session }
+    // Sequential: operations in one transaction must not run in parallel.
+    await Favorite.deleteMany(byUser, opts)
+    await PracticeSession.deleteMany(byUser, opts)
+    await VerificationCode.deleteMany(byUser, opts)
+    await UserDevice.deleteMany(byUser, opts)
+    await AuthSession.deleteMany(byUser, opts)
+    await Subscription.updateMany(byUser, { userId: null }, opts)
+    await Payment.updateMany(byUser, { userId: null }, opts)
+    await User.deleteOne({ _id: user._id }, opts)
+
+    return user.avatarUrl
+  })
+
+  // Files can't be part of the transaction; remove after commit.
+  if (avatarUrl) deleteFile(avatarUrl)
+}
 
 const getMyProfile  = async (userId: string) => {
   const result = await User.findById(userId).lean();
@@ -226,7 +277,8 @@ export const userService = {
   otpVerifyAndCreateUser,
   updateUser,
   updateUserStatus,
-  deleteUser,
+  setOnboardingGoal,
+  deleteAccount,
   getMyProfile,
   getAllUsers,
 }
