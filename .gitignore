@@ -1,0 +1,52 @@
+# Environment (secrets). Commit .env.example only.
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+bower_components/
+dist/
+build/
+out/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+
+# Uploaded files (served from public/ at runtime)
+public/*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.suo
+*.user
+*.sln
+*.swp
+*.swo
+*.tmp
+*.bak
+
+# Misc
+*.class
+*.psd
+*.db
+*.sql
+*.jar
+*.war
+*.ear
+_site/
+.yarn-integrity
+/vendor/
+/composer.phar
+/phpunit.xml
+venv/
+env/
+.vercel
+config.bat
