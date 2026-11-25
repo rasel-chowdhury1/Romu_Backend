@@ -80,24 +80,16 @@ const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
     userAgent: req.get('User-Agent') || '',
   });
 
-  // Response logic for sending back the error to the client
-  try {
-    res.status(statusCode).json({
-      success: false,
-      message: message,
-      errorSources: errorSources,
-      err,
-      stack: config.NODE_ENV === 'development' ? err?.stack : null,
-    });
-  } catch (err: any) {
-    res.status(statusCode).json({
-      success: false,
-      message: message,
-      errorSources,
-      err,
-      stack: config.NODE_ENV === 'development' ? err?.stack : null,
-    });
-  }
+  // The raw error object and stack can contain internals (queries, paths,
+  // driver details), so they are only sent in development.
+  const isDevelopment = config.NODE_ENV === 'development';
+
+  res.status(statusCode).json({
+    success: false,
+    message: message,
+    errorSources: errorSources,
+    ...(isDevelopment && { err, stack: err?.stack }),
+  });
 };
 
 export default globalErrorHandler;

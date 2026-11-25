@@ -3,8 +3,13 @@ import httpStatus from 'http-status';
 import config from '../../config';
 import AppError from '../../error/AppError';
 import { otpSendEmail } from '../../utils/eamilNotifiacation';
-import { createToken, verifyToken } from '../../utils/tokenManage';
+import {
+  createToken,
+  TOKEN_PURPOSE,
+  verifyToken,
+} from '../../utils/tokenManage';
 import { otpServices } from '../otp/otp.service';
+import Otp from '../otp/otp.model';
 import { generateOptAndExpireTime } from '../otp/otp.utils';
 import { TUser } from '../user/user.interface';
 import { User } from '../user/user.model';
@@ -117,6 +122,7 @@ const forgotPasswordByEmail = async (email: string) => {
   const jwtPayload = {
     email: email,
     userId: user?._id,
+    purpose: TOKEN_PURPOSE.RESET_OTP,
   };
 
   const forgetToken = createToken({
@@ -152,7 +158,7 @@ const forgotPasswordOtpMatch = async ({
     access_secret: config.jwt_access_secret as string,
   });
 
-  if (!decodeData) {
+  if (!decodeData || decodeData.purpose !== TOKEN_PURPOSE.RESET_OTP) {
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised');
   }
 
@@ -164,10 +170,9 @@ const forgotPasswordOtpMatch = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'OTP did not match');
   }
 
-  process.nextTick(async () => {
-    await otpServices.updateOtpByEmail(email, 'forget-password', {
-      status: 'verified',
-    });
+  // Awaited: resetPassword checks this status.
+  await otpServices.updateOtpByEmail(email, 'forget-password', {
+    status: 'verified',
   });
 
   const user: TUser | null = await User.isUserActive(email);
@@ -179,6 +184,7 @@ const forgotPasswordOtpMatch = async ({
   const jwtPayload = {
     email: email,
     userId: user?._id,
+    purpose: TOKEN_PURPOSE.RESET_VERIFIED,
   };
 
   const forgetOtpMatchToken = createToken({
@@ -213,17 +219,32 @@ const resetPassword = async ({
     access_secret: config.jwt_access_secret as string,
   });
 
-  if (!decodeData) {
+  if (!decodeData || decodeData.purpose !== TOKEN_PURPOSE.RESET_VERIFIED) {
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised');
   }
 
   const { email, userId } = decodeData;
+
+  // The OTP must have been verified, and each verification allows one reset.
+  const verifiedOtp = await Otp.findOne({
+    sentTo: email,
+    purpose: 'forget-password',
+    status: 'verified',
+  });
+
+  if (!verifiedOtp) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'OTP not verified');
+  }
 
   const user: TUser | null = await User.isUserActive(email);
 
   if (!user) {
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
+
+  await otpServices.updateOtpByEmail(email, 'forget-password', {
+    status: 'expired',
+  });
 
   const hashedPassword = await bcrypt.hash(
     newPassword,

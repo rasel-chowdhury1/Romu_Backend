@@ -1,32 +1,15 @@
 import httpStatus from 'http-status';
-import jwt from 'jsonwebtoken';
-import { JwtPayload } from 'jsonwebtoken';
 import AppError from '../error/AppError';
 import catchAsync from '../utils/catchAsync';
-import { verifyToken } from '../utils/tokenManage';
+import { getTokenFromRequest, verifyToken } from '../utils/tokenManage';
 import config from '../config';
 import { User } from '../modules/user/user.model';
+import { USER_STATUS } from '../modules/user/user.constants';
 
 const auth = (...userRoles: string[]) => {
   return catchAsync(async (req, res, next) => {
-
-    let token: any = req.headers?.authorization || req?.headers?.token;
-
-
-
-
-    if (token.startsWith('Bearer ')) {
-      token = token.slice(7, token.length);
-    }
-
-
     // 1️⃣ Missing Token → 401 Unauthorized
-    if (!token) {
-      throw new AppError(
-        httpStatus.UNAUTHORIZED,
-        'Authorization token is missing'
-      );
-    }
+    const token = getTokenFromRequest(req);
 
     // 2️⃣ Invalid or Expired Token → 403 Forbidden
     let decodeData;
@@ -39,14 +22,24 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.FORBIDDEN, 'Invalid or expired token');
     }
 
+    const { role, userId, purpose } = decodeData;
 
-    const { role, userId } = decodeData;
+    // Signup / password-reset tokens share the access secret; they are not
+    // login tokens.
+    if (purpose || !userId || !role) {
+      throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid access token');
+    }
 
     // 3️⃣ User Not Found → 404 Not Found
     const isUserExist = await User.IsUserExistById(userId);
 
     if (!isUserExist) {
       throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+    }
+
+    // Blocked users lose access immediately, not when their token expires.
+    if (isUserExist.status === USER_STATUS.BLOCKED) {
+      throw new AppError(httpStatus.FORBIDDEN, 'This account is blocked');
     }
 
     // 4️⃣ Role Not Authorized → 403 Forbidden

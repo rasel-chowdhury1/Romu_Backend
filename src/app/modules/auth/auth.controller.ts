@@ -5,7 +5,7 @@ import sendResponse from '../../utils/sendResponse';
 
 import config from '../../config';
 import httpStatus from 'http-status';
-import AppError from '../../error/AppError';
+import { getTokenFromRequest } from '../../utils/tokenManage';
 
 
 // login
@@ -66,19 +66,7 @@ const forgotPassword = catchAsync(async (req: Request, res: Response) => {
 // forgot password
 const forgotPasswordOtpMatch = catchAsync(
   async (req: Request, res: Response) => {
-    let token: any = req.headers?.authorization || req?.headers?.token;
-
-    if (token.startsWith('Bearer ')) {
-      token = token.slice(7, token.length);
-    }
-
-    // 1️⃣ Missing Token → 401 Unauthorized
-    if (!token) {
-      throw new AppError(
-        httpStatus.UNAUTHORIZED,
-        'Authorization token is missing'
-      );
-    }
+    const token = getTokenFromRequest(req);
 
     const { otp } = req.body;
 
@@ -95,20 +83,7 @@ const forgotPasswordOtpMatch = catchAsync(
 
 // reset password
 const resetPassword = catchAsync(async (req: Request, res: Response) => {
-      let token: any = req.headers?.authorization || req?.headers?.token;
-
-
-    if (token.startsWith('Bearer ')) {
-      token = token.slice(7, token.length);
-    }
-
-    // 1️⃣ Missing Token → 401 Unauthorized
-    if (!token) {
-      throw new AppError(
-        httpStatus.UNAUTHORIZED,
-        'Authorization token is missing'
-      );
-    }
+  const token = getTokenFromRequest(req);
 
   const { newPassword, confirmPassword } = req.body;
 

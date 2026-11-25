@@ -7,7 +7,7 @@ import httpStatus from 'http-status';
 import { storeFile, storeFiles } from '../../utils/fileHelper';
 import AppError from '../../error/AppError';
 import { User } from './user.model';
-import { otpSendEmail } from '../../utils/eamilNotifiacation';
+import { getTokenFromRequest } from '../../utils/tokenManage';
 
 
 const createUser = catchAsync(async (req: Request, res: Response) => {
@@ -24,21 +24,7 @@ const createUser = catchAsync(async (req: Request, res: Response) => {
 
 
 const userCreateVarification = catchAsync(async (req, res) => {
-
-    let token: any = req.headers?.authorization || req?.headers?.token;
-
-
-    if (token.startsWith('Bearer ')) {
-      token = token.slice(7, token.length);
-    }
-
-    // 1️⃣ Missing Token → 401 Unauthorized
-    if (!token) {
-      throw new AppError(
-        httpStatus.UNAUTHORIZED,
-        'Authorization token is missing'
-      );
-    }
+  const token = getTokenFromRequest(req);
 
   const { otp } = req.body;
   const newUser = await userService.otpVerifyAndCreateUser({ otp, token });
@@ -205,25 +191,6 @@ const getAllEmployers = catchAsync(async (req, res) => {
 
 })
 
-const sendEmailTesting = catchAsync(async (req, res) => {
-  const { email, otp, expiredAt } = req.body;
-
-  await otpSendEmail({
-    sentTo: email,
-    subject: "Your one time OTP for email verification",
-    name: "Customer",
-    otp,
-    expiredAt,
-  });
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: "Test email sent successfully",
-    data: null,
-  });
-});
-
 
 
 
@@ -242,5 +209,4 @@ export const userController = {
   getMyCandidateProfile,
   getAllCandidates,
   getAllEmployers,
-  sendEmailTesting
 };

@@ -46,4 +46,6 @@ export default {
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,
   frontend_url: process.env.FRONTEND_URL,
+  monitor_username: process.env.MONITOR_USERNAME,
+  monitor_password: process.env.MONITOR_PASSWORD,
 };

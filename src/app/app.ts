@@ -11,6 +11,7 @@ import router from './app/routes';
 import notFound from './app/middleware/notfound';
 import globalErrorHandler from './app/middleware/globalErrorhandler';
 import serverHomePage from './app/helpers/serverHomePage';
+import monitorAuth from './app/middleware/monitorAuth';
 import { logErrorHandler, logHttpRequests } from './app/utils/logger';
 import path from 'path';
 import fs from 'fs';
@@ -80,8 +81,8 @@ app.use(limiter.rootlimiter); // 👈 root limiter
 /* ---------- Routes ---------- */
 app.use('/api/v1', router);
 
-/* Dashboard (HTML) */
-app.get('/',   async (_req: Request, res: Response) => {
+/* Dashboard (HTML), behind HTTP Basic auth */
+app.get('/', monitorAuth, async (_req: Request, res: Response) => {
   const htmlContent = await serverHomePage();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(htmlContent);

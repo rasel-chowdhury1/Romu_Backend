@@ -8,7 +8,7 @@ import { otpServices } from '../otp/otp.service'
 import { generateOptAndExpireTime } from '../otp/otp.utils'
 import { TPurposeType } from '../otp/otp.interface'
 import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
-import { createToken, verifyToken } from '../../utils/tokenManage'
+import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
 import mongoose, { Types } from 'mongoose'
 import { getAdminId } from '../../DB/adminStrore'
 import { emitNotification } from '../../../socketIo'
@@ -53,6 +53,7 @@ const createUserToken = async (payload: TUserCreate) => {
     const otpUpdateData = {
       otp,
       expiredAt,
+      status: 'pending',
     }
 
     await otpServices.updateOtpByEmail(email, otpPurpose, otpUpdateData)
@@ -94,7 +95,7 @@ const createUserToken = async (payload: TUserCreate) => {
 
   // crete token
   const createUserToken = createToken({
-    payload: otpBody,
+    payload: { ...otpBody, purpose: TOKEN_PURPOSE.SIGNUP },
     access_secret: config.jwt_access_secret as string,
     expity_time: config.otp_token_expire_time as string | number,
   })
@@ -115,27 +116,27 @@ const otpVerifyAndCreateUser = async ({
     access_secret: config.jwt_access_secret as string,
   })
 
-  if (!decodeData) {
+  if (!decodeData || decodeData.purpose !== TOKEN_PURPOSE.SIGNUP) {
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised')
   }
 
   const { name, email, password, role, companyName, phone , location, area, postalCode, county, designation } = decodeData
 
-  // // Check OTP
-  // const isOtpMatch = await otpServices.otpMatch(
-  //   email,
-  //   'email-verification',
-  //   otp
-  // )
+  // Check OTP
+  const isOtpMatch = await otpServices.otpMatch(
+    email,
+    'email-verification',
+    otp
+  )
 
-  // if (!isOtpMatch) {
-  //   throw new AppError(httpStatus.BAD_REQUEST, 'OTP did not match')
-  // }
+  if (!isOtpMatch) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'OTP did not match')
+  }
 
-  // // Update OTP status
-  // await otpServices.updateOtpByEmail(email, 'email-verification', {
-  //   status: 'verified',
-  // })
+  // Update OTP status
+  await otpServices.updateOtpByEmail(email, 'email-verification', {
+    status: 'verified',
+  })
 
   // Check if user exists
   const isExist = await User.isUserExist(email as string)

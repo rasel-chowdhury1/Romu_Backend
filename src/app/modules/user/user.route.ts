@@ -55,10 +55,6 @@ userRoutes
     userController.updateCandidateProfile
   )
 
-  .post("/testing-email", 
-    userController.sendEmailTesting
-  )
-
   .patch(
     "/update-status/:userId",
     auth(USER_ROLE.ADMIN),

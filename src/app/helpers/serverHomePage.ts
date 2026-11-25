@@ -264,7 +264,7 @@ async function serverHomePage(): Promise<string> {
           padding: 20px;
           border-radius: 15px;
           box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-          display: none;
+          display: block;
           animation: fadeIn 0.5s ease-out;
           backdrop-filter: blur(10px);
           position: relative;
@@ -662,22 +662,11 @@ async function serverHomePage(): Promise<string> {
       </style>
     </head>
     <body>
-      <!-- Login Form -->
-      <div class="login-container" id="login-container">
-        <h2>Server Monitoring Login</h2>
-        <div class="server-status">Server Status: <span id="server-status-text">Checking...</span></div>
-        <input type="text" id="username" placeholder="Username" />
-        <input type="password" id="password" placeholder="Password" />
-        <button onclick="authenticate()">Login</button>
-        
-      </div>
-
-      <!-- Main Server Monitoring Content -->
+      <!-- Main Server Monitoring Content (access is checked server-side by monitorAuth) -->
       <div class="container" id="server-container">
         <h1>${process.env.PROJECT_NAME} Server</h1>
-        
+
         <div class="div-center">
-        <button class="logout-button" onclick="logout()">Logout</button>
         <button class="print-button" onclick="printCurrentTab()">Print Tab</button>
         </div>
         <div class="tabs">
@@ -696,31 +685,6 @@ async function serverHomePage(): Promise<string> {
         function printCurrentTab() {
           window.print();
         }
-        function authenticate() {
-          const username = document.getElementById('username').value;
-          const password = document.getElementById('password').value;
-          const validUsername = "${process.env.MONITOR_USERNAME}";
-          const validPassword = "${process.env.MONITOR_PASSWORD}";
-
-          if (username === validUsername && password === validPassword) {
-            localStorage.setItem('isLoggedIn', 'true');
-            showServerContainer();
-          } else {
-            alert("Invalid credentials. Please try again.");
-          }
-        }
-
-        function showServerContainer() {
-          document.getElementById('login-container').style.display = 'none';
-          document.getElementById('server-container').style.display = 'block';
-        }
-
-        function logout() {
-          localStorage.removeItem('isLoggedIn');
-          document.getElementById('login-container').style.display = 'flex';
-          document.getElementById('server-container').style.display = 'none';
-        }
-
         function openTab(evt, tabName) {
           var i, tabcontent, tablinks;
           tabcontent = document.getElementsByClassName("tab-content");
@@ -734,18 +698,6 @@ async function serverHomePage(): Promise<string> {
           document.getElementById(tabName).classList.add("active");
           evt.currentTarget.classList.add("active");
         }
-
-        // Check login status on page load
-        window.onload = function() {
-          if (localStorage.getItem('isLoggedIn') === 'true') {
-            showServerContainer();
-          }
-          // Simulate server status check
-          setTimeout(() => {
-            document.getElementById('server-status-text').textContent = 'Online';
-            document.getElementById('server-status-text').style.color = '#10B981';
-          }, 2000);
-        };
 
         // Add some animation to table rows
         function animateTableRows() {
