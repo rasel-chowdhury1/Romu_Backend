@@ -1,0 +1,20 @@
+export const AUDIT_ENTITY_TYPES = ['practice', 'category', 'user'] as const;
+
+// Stored as a plain string so new actions don't need a schema change;
+// use these values when writing logs.
+export const AUDIT_ACTION = {
+  CREATED: 'created',
+  PUBLISHED: 'published',
+  UNPUBLISHED: 'unpublished',
+  AUDIO_UPLOADED: 'audio_uploaded',
+  COVER_REPLACED: 'cover_replaced',
+  DESCRIPTION_EDITED: 'description_edited',
+  MOVED_CATEGORY: 'moved_category',
+  FEATURED: 'featured',
+  DELETED: 'deleted',
+  USER_BLOCKED: 'user_blocked',
+  USER_DELETED: 'user_deleted',
+} as const;
+
+export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
+export type AuditAction = (typeof AUDIT_ACTION)[keyof typeof AUDIT_ACTION];

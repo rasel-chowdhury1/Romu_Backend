@@ -14,11 +14,12 @@ Romù source of truth: `docs/SPEC.md` = meaning and business rules; `docs/SCHEMA
 ```bash
 docker compose up -d # MongoDB 8 single-node replica set on host port 27018
 npm run dev          # ts-node-dev src/server.ts
-npx tsc --noEmit     # type-check (the only automated check)
+npm test             # jest; one file: npx jest tests/models/models.test.ts, one test: -t "name"
+npm run typecheck    # tsc for src and tests
 npm run build        # tsc -> dist/;  npm run start:prod runs dist/server.js
 npm run lint         # eslint
 ```
-There is no test framework.
+Tests live in `tests/` (Jest + ts-jest). `globalSetup` starts an in-memory MongoDB 8 replica set, so transactions work; each file connects with `tests/helpers/db.ts`, and `tests/setup/env.ts` pins secrets so `.env` is never read. Mock `utils/eamilNotifiacation` instead of sending mail.
 
 ## Architecture
 Express 4 + TypeScript (strict, CommonJS). `src/server.ts` connects Mongo, seeds the default admin (`DB/createDefaultAdmin.ts`) and starts HTTP; `src/app.ts` wires middleware. Code lives in `src/app/`.
@@ -36,7 +37,8 @@ Shared pieces:
 - **Auth:** `auth(...roles)` reads `Authorization: Bearer` or a `token` header (via `getTokenFromRequest`), verifies the JWT, rejects blocked users, and sets `req.user` to the decoded payload (`userId`, `role`, …), not the user document.
 - **Token purposes:** signup and password-reset tokens share the access secret and carry a `purpose` claim (`TOKEN_PURPOSE` in `utils/tokenManage.ts`). Every step checks it, and `auth()` rejects any token with a purpose. Keep this for any new OTP/token flow.
 - **Lists:** `builder/QueryBuilder.ts`: `new QueryBuilder(Model.find(), req.query).search(fields).filter().sort().paginate().fields()`, then `.modelQuery` and `.countTotal()` for `meta`.
-- **User model:** `password` is `select:false` and hashed in `pre('save')`; soft delete via `isDeleted` is applied in `pre(find/findOne/aggregate)` hooks. Note the spec requires a **hard** delete for accounts.
+- **Models:** one folder per collection in SCHEMA.md (`x.model.ts` / `x.interface.ts` / `x.constants.ts`), each with an explicit `collection` name; enums live in constants. `User.password` (and `Admin.password`) is `select:false` and hashed in `pre('save')`, so set it on a document and `save()`, never via `updateOne`. Accounts are hard-deleted (no `isDeleted`). New models go in `tests/helpers/models.ts` so index tests cover them.
+- **Verification codes:** `otp.service` issues, verifies and consumes hashed 6-digit codes (`verification_codes`, 5 attempts, 20 s resend cooldown). Signup creates an unverified user; login needs `emailVerifiedAt`.
 - **Uploads:** `fileUpload('./public/uploads/<dir>')` (Multer disk storage). Store paths with `storeFile`/`storeFiles` from `utils/fileHelper.ts` (`/uploads/<dir>/<file>`, served statically from `public/`).
 - **Email:** `utils/mailSender.ts` `sendEmail(to, subject, html)`; templates in `utils/eamilNotifiacation.ts`. There's no queue: background work is `process.nextTick` fire-and-forget.
 - **Config:** read env only via `src/app/config/index.ts`. `.env` is git-ignored; keep `.env.example` keys-only.
@@ -47,7 +49,6 @@ Shared pieces:
 - Credentials from the pre-git `.env` should be treated as leaked and rotated.
 
 ## Known issues (fix during the spec rewrite)
-- The signup token carries the plaintext password. Move to the spec flow (create unverified user → `email_verified_at`).
-- OTPs are stored in plaintext. The spec wants `code_hash`, an attempts limit and a resend cooldown.
-- There is no refresh-token storage or revocation (spec: `auth_sessions`).
+- There is no refresh-token storage or revocation yet (the `auth_sessions` model exists; services don't use it).
+- The 48 h cleanup job for unverified users (SCHEMA.md) isn't built yet.
 - `mailSender.ts` hardcodes the GoDaddy SMTP host.

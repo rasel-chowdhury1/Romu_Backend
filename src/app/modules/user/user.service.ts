@@ -3,83 +3,73 @@ import AppError from '../../error/AppError'
 import { User } from './user.model'
 import config from '../../config'
 import { otpServices } from '../otp/otp.service'
-import { generateOptAndExpireTime } from '../otp/otp.utils'
-import { TPurposeType } from '../otp/otp.interface'
 import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
 import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
 import { USER_ROLE, USER_STATUS } from './user.constants'
-import { TUser, TUserCreate } from './user.interface'
+import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
+import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants'
 
 export interface OTPVerifyAndCreateUserProps {
   otp: string
   token: string
 }
 
+// Signup step 1: create (or refresh) an unverified user and email a code.
+// The returned token identifies the user for the verify step; it carries no
+// password.
 const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'password'>) => {
-
   const { name, email, password } = payload
 
-  // user exist check
-  const userExist = await User.isUserExist(email)
+  let user = await User.isUserExist(email)
 
-  if (userExist) {
+  if (user?.emailVerifiedAt) {
     throw new AppError(httpStatus.BAD_REQUEST, 'User already exist!!')
   }
 
-  const { isExist, isExpireOtp } = await otpServices.checkOtpByEmail(
-    email,
-    'email-verification'
-  )
-
-  const { otp, expiredAt } = generateOptAndExpireTime()
-
-  const otpPurpose: TPurposeType = 'email-verification'
-
-  if (isExist && !isExpireOtp) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'otp-exist. Check your email.')
-  } else if (isExist && isExpireOtp) {
-    const otpUpdateData = {
-      otp,
-      expiredAt,
-      status: 'pending',
-    }
-
-    await otpServices.updateOtpByEmail(email, otpPurpose, otpUpdateData)
-  } else if (!isExist) {
-    await otpServices.createOtp({
-      name: 'Customer',
-      sentTo: email,
-      receiverType: 'email',
-      purpose: otpPurpose,
-      otp,
-      expiredAt,
+  if (user) {
+    // Unverified: signing up again updates the pending account.
+    const pending = await User.findById(user._id)
+    pending!.name = name ?? pending!.name
+    pending!.password = password
+    await pending!.save()
+  } else {
+    user = await User.create({
+      name,
+      email,
+      password,
+      role: USER_ROLE.USER,
+      status: USER_STATUS.ACTIVE,
     })
   }
 
-  // send email
+  const { code, expiresAt } = await otpServices.issueCode({
+    userId: user._id,
+    purpose: VERIFICATION_PURPOSE.EMAIL_VERIFY,
+  })
+
   process.nextTick(async () => {
     await otpSendEmail({
-      sentTo: email,
+      sentTo: user!.email,
       subject: 'Your one time otp for email  verification',
       name: name || '',
-      otp,
-      expiredAt: expiredAt,
+      otp: code,
+      expiredAt: expiresAt.toISOString(),
     })
   })
 
-  // crete token
-  // TODO(spec rewrite): the plaintext password travels inside this token.
-  // Replace with the spec flow (create unverified user, then set email_verified_at).
-  const createUserToken = createToken({
-    payload: { name, email, password, purpose: TOKEN_PURPOSE.SIGNUP },
+  return createToken({
+    payload: {
+      userId: user._id.toString(),
+      email: user.email,
+      purpose: TOKEN_PURPOSE.SIGNUP,
+    },
     access_secret: config.jwt_access_secret as string,
     expity_time: config.otp_token_expire_time as string | number,
   })
-
-  return createUserToken
 }
 
+// Signup step 2: check the code, mark the email verified, return an access token.
 const otpVerifyAndCreateUser = async ({
   otp,
   token,
@@ -97,41 +87,34 @@ const otpVerifyAndCreateUser = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised')
   }
 
-  const { name, email, password } = decodeData
+  const user = await User.findById(decodeData.userId)
 
-  // Check OTP
-  const isOtpMatch = await otpServices.otpMatch(
-    email,
-    'email-verification',
-    otp
-  )
-
-  if (!isOtpMatch) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'OTP did not match')
+  if (!user) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'User not found')
   }
 
-  // Update OTP status
-  await otpServices.updateOtpByEmail(email, 'email-verification', {
-    status: 'verified',
-  })
-
-  // Check if user exists
-  const isExist = await User.isUserExist(email as string)
-
-  if (isExist) {
-    throw new AppError(
-      httpStatus.FORBIDDEN,
-      'User already exists with this email'
-    )
+  if (user.emailVerifiedAt) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'Email is already verified')
   }
 
-  const user = await User.create({
-    name,
-    email,
-    password,
-    role: USER_ROLE.USER,
-    status: USER_STATUS.ACTIVE,
+  const verified = await otpServices.verifyCode({
+    userId: user._id,
+    purpose: VERIFICATION_PURPOSE.EMAIL_VERIFY,
+    code: otp,
   })
+
+  const consumed = await otpServices.consumeCode({
+    codeId: verified._id,
+    userId: user._id,
+    purpose: VERIFICATION_PURPOSE.EMAIL_VERIFY,
+  })
+
+  if (!consumed) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'Code already used')
+  }
+
+  user.emailVerifiedAt = new Date()
+  await user.save()
 
   // 🔔 Send welcome email (do not block main flow)
   sendWelcomeEmail({
@@ -147,7 +130,6 @@ const otpVerifyAndCreateUser = async ({
     name: user.name || '',
     email: user.email,
     role: user.role,
-    phone: user.phone || '',
     status: user.status,
   }
 
@@ -158,21 +140,29 @@ const otpVerifyAndCreateUser = async ({
   })
 }
 
-const updateUser = async (id: string, payload: Partial<TUser>) => {
+// Fields a user may change on their own profile.
+const SELF_EDITABLE_FIELDS = [
+  'name',
+  'avatarUrl',
+  'language',
+  'timezone',
+  'country',
+  'onboardingGoal',
+] as const
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { role, email, status, isDeleted, password, ...rest } = payload;
-
-  const isUserExist = await User.findById(id);
-
-  if (!isUserExist) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
+const updateUser = async (id: string, payload: Record<string, unknown>) => {
+  const update: Record<string, unknown> = {}
+  for (const field of SELF_EDITABLE_FIELDS) {
+    if (payload[field] !== undefined) update[field] = payload[field]
   }
 
-  const user = await User.findByIdAndUpdate(id, rest, { new: true });
+  const user = await User.findByIdAndUpdate(id, update, {
+    new: true,
+    runValidators: true,
+  });
 
   if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User updating failed');
+    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
   return user;
@@ -188,7 +178,11 @@ const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
     throw new AppError(httpStatus.BAD_REQUEST, 'Status not found');
   }
 
-  const user = await User.findByIdAndUpdate(id, { status }, { new: true });
+  const user = await User.findByIdAndUpdate(
+    id,
+    { status, blockedAt: status === 'blocked' ? new Date() : null },
+    { new: true },
+  );
 
   return user;
 }
@@ -208,7 +202,7 @@ const getAllUsers = async (query: Record<string, unknown>) => {
     User.find({ role: USER_ROLE.USER }),
     query
   )
-    .search(['name', 'email', 'phone'])
+    .search(['name', 'email'])
     .filter()
     .sort()
     .paginate()

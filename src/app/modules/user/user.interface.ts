@@ -1,27 +1,75 @@
-import { Model } from 'mongoose';
-import { UserRole } from './user.constants';
+import { Model, Types } from 'mongoose';
+import {
+  Language,
+  OnboardingGoal,
+  SocialProvider,
+  UserRole,
+  UserStatus,
+} from './user.constants';
+
+export interface TSocialAccount {
+  provider: SocialProvider;
+  providerUserId: string;
+  providerEmail?: string;
+}
+
+export interface TNotificationPreferences {
+  dailyReminder: boolean;
+  reminderTime: string; // 'HH:mm'
+  reminderDays: number; // bitmask Mon=1 … Sun=64
+  streakReminders: boolean;
+  newSessions: boolean;
+  weeklyRecap: boolean;
+  billing: boolean;
+  productNews: boolean;
+}
+
+export interface TUserStats {
+  currentStreak: number;
+  bestStreak: number;
+  lastPracticeDate: string | null; // 'YYYY-MM-DD'
+  totalSessions: number;
+  totalSeconds: number;
+}
 
 export interface TUserCreate {
   name?: string;
   email: string;
-  password: string;
-  profileImage?: string;
-  role: UserRole;
-  phone?: string;
-  status: 'active' | 'blocked';
-  isDeleted: boolean;
+  password?: string;
+  emailVerifiedAt?: Date | null;
+  avatarUrl?: string;
+  language?: Language;
+  timezone?: string;
+  country?: string;
+  onboardingGoal?: OnboardingGoal;
+  role?: UserRole;
+  status?: UserStatus;
+  blockedAt?: Date | null;
+  lastActiveAt?: Date;
+  socialAccounts?: TSocialAccount[];
+  notificationPreferences?: TNotificationPreferences;
+  stats?: TUserStats;
 }
 
 export interface TUser extends TUserCreate {
-  _id: string;
+  _id: Types.ObjectId;
+  role: UserRole;
+  status: UserStatus;
+  emailVerifiedAt: Date | null;
+  language: Language;
+  timezone: string;
+  notificationPreferences: TNotificationPreferences;
+  stats: TUserStats;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface UserModel extends Model<TUser> {
-  isUserExist(email: string): Promise<TUser>;
+  isUserExist(email: string): Promise<TUser | null>;
 
-  isUserActive(email: string): Promise<TUser>;
+  isUserActive(email: string): Promise<TUser | null>;
 
-  IsUserExistById(id: string): Promise<TUser>;
+  IsUserExistById(id: string): Promise<TUser | null>;
 
   isPasswordMatched(
     plainTextPassword: string,

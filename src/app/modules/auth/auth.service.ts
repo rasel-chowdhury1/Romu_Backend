@@ -9,12 +9,18 @@ import {
   verifyToken,
 } from '../../utils/tokenManage';
 import { otpServices } from '../otp/otp.service';
-import Otp from '../otp/otp.model';
-import { generateOptAndExpireTime } from '../otp/otp.utils';
+import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants';
 import { TUser } from '../user/user.interface';
 import { User } from '../user/user.model';
 import { OTPVerifyAndCreateUserProps } from '../user/user.service';
 import { TLogin } from './auth.interface';
+
+const buildJwtPayload = (user: TUser) => ({
+  userId: user._id.toString(),
+  name: user.name || '',
+  email: user.email,
+  role: user.role,
+});
 
 // Login
 const login = async (payload: TLogin) => {
@@ -24,17 +30,19 @@ const login = async (payload: TLogin) => {
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
-  if (!(await User.isPasswordMatched(payload.password, user.password))) {
+  // Apple/Google-only accounts have no password.
+  if (!user.password || !(await User.isPasswordMatched(payload.password, user.password))) {
     throw new AppError(httpStatus.BAD_REQUEST, 'Password does not match');
   }
 
-  const jwtPayload = {
-    userId: user?._id?.toString() as string,
-    name: user.name || '',
-    email: user.email,
-    role: user?.role,
-    phone: user?.phone,
-  };
+  if (!user.emailVerifiedAt) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      'Please verify your email before logging in',
+    );
+  }
+
+  const jwtPayload = buildJwtPayload(user);
 
   const accessToken = createToken({
     payload: jwtPayload,
@@ -57,59 +65,34 @@ const login = async (payload: TLogin) => {
 
 // forgot Password by email
 const forgotPasswordByEmail = async (email: string) => {
-  const user: TUser | null = await User.isUserActive(email);
+  const user = await User.isUserActive(email);
 
-  if (!user) {
+  if (!user || !user.emailVerifiedAt) {
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
-  const { isExist, isExpireOtp } = await otpServices.checkOtpByEmail(
-    email,
-    'forget-password'
-  );
-
-  const { otp, expiredAt } = generateOptAndExpireTime();
-
-  if (isExist && !isExpireOtp) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'otp-exist. Check your email.');
-  } else if (isExist && isExpireOtp) {
-    const otpUpdateData = {
-      otp,
-      expiredAt,
-      status: 'pending',
-    };
-
-    await otpServices.updateOtpByEmail(email, 'forget-password', otpUpdateData);
-  } else {
-    await otpServices.createOtp({
-      name: 'Customer',
-      sentTo: email,
-      receiverType: 'email',
-      purpose: 'forget-password',
-      otp,
-      expiredAt,
-    });
-  }
-
-  const jwtPayload = {
-    email: email,
-    userId: user?._id,
-    purpose: TOKEN_PURPOSE.RESET_OTP,
-  };
+  const { code, expiresAt } = await otpServices.issueCode({
+    userId: user._id,
+    purpose: VERIFICATION_PURPOSE.PASSWORD_RESET,
+  });
 
   const forgetToken = createToken({
-    payload: jwtPayload,
+    payload: {
+      email: user.email,
+      userId: user._id.toString(),
+      purpose: TOKEN_PURPOSE.RESET_OTP,
+    },
     access_secret: config.jwt_access_secret as string,
     expity_time: config.otp_token_expire_time as string | number,
   });
 
   process.nextTick(async () => {
     await otpSendEmail({
-      sentTo: email,
+      sentTo: user.email,
       subject: 'Your one time otp for forget password',
-      name: '',
-      otp,
-      expiredAt: expiredAt,
+      name: user.name || '',
+      otp: code,
+      expiredAt: expiresAt.toISOString(),
     });
   });
 
@@ -134,33 +117,26 @@ const forgotPasswordOtpMatch = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised');
   }
 
-  const { email } = decodeData;
-
-  const isOtpMatch = await otpServices.otpMatch(email, 'forget-password', otp);
-
-  if (!isOtpMatch) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'OTP did not match');
-  }
-
-  // Awaited: resetPassword checks this status.
-  await otpServices.updateOtpByEmail(email, 'forget-password', {
-    status: 'verified',
-  });
-
-  const user: TUser | null = await User.isUserActive(email);
+  const user = await User.findById(decodeData.userId);
 
   if (!user) {
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
-  const jwtPayload = {
-    email: email,
-    userId: user?._id,
-    purpose: TOKEN_PURPOSE.RESET_VERIFIED,
-  };
+  const verified = await otpServices.verifyCode({
+    userId: user._id,
+    purpose: VERIFICATION_PURPOSE.PASSWORD_RESET,
+    code: otp,
+  });
 
+  // The reset step consumes this exact code, so the token works once.
   const forgetOtpMatchToken = createToken({
-    payload: jwtPayload,
+    payload: {
+      email: user.email,
+      userId: user._id.toString(),
+      codeId: verified._id.toString(),
+      purpose: TOKEN_PURPOSE.RESET_VERIFIED,
+    },
     access_secret: config.jwt_access_secret as string,
     expity_time: config.otp_token_expire_time as string | number,
   });
@@ -191,43 +167,40 @@ const resetPassword = async ({
     access_secret: config.jwt_access_secret as string,
   });
 
-  if (!decodeData || decodeData.purpose !== TOKEN_PURPOSE.RESET_VERIFIED) {
+  if (
+    !decodeData ||
+    decodeData.purpose !== TOKEN_PURPOSE.RESET_VERIFIED ||
+    !decodeData.codeId
+  ) {
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised');
   }
 
-  const { email, userId } = decodeData;
+  const { userId, codeId } = decodeData;
 
-  // The OTP must have been verified, and each verification allows one reset.
-  const verifiedOtp = await Otp.findOne({
-    sentTo: email,
-    purpose: 'forget-password',
-    status: 'verified',
+  const consumed = await otpServices.consumeCode({
+    codeId,
+    userId,
+    purpose: VERIFICATION_PURPOSE.PASSWORD_RESET,
   });
 
-  if (!verifiedOtp) {
+  if (!consumed) {
     throw new AppError(httpStatus.BAD_REQUEST, 'OTP not verified');
   }
-
-  const user: TUser | null = await User.isUserActive(email);
-
-  if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
-  }
-
-  await otpServices.updateOtpByEmail(email, 'forget-password', {
-    status: 'expired',
-  });
 
   const hashedPassword = await bcrypt.hash(
     newPassword,
     Number(config.bcrypt_salt_rounds)
   );
 
-  const result = await User.findByIdAndUpdate(
-    userId,
+  const result = await User.findOneAndUpdate(
+    { _id: userId, status: 'active' },
     { password: hashedPassword },
     { new: true }
   );
+
+  if (!result) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
+  }
 
   return result;
 };
@@ -248,7 +221,7 @@ const changePassword = async ({
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  if (!(await User.isPasswordMatched(oldPassword, user.password))) {
+  if (!user.password || !(await User.isPasswordMatched(oldPassword, user.password))) {
     throw new AppError(httpStatus.FORBIDDEN, 'Old password does not match');
   }
 
@@ -263,16 +236,8 @@ const changePassword = async ({
     { new: true }
   );
 
-  if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User updating failed');
-  }
-
   return result;
 };
-
-// rest ..............................
-
-// Forgot password
 
 // Refresh token
 const refreshToken = async (token: string) => {
@@ -285,24 +250,14 @@ const refreshToken = async (token: string) => {
     access_secret: config.jwt_refresh_secret as string,
   });
 
-  const { email } = decoded;
+  const activeUser = await User.isUserActive(decoded.email);
 
-  const activeUser = await User.isUserActive(email);
-
-  if (!activeUser) {
+  if (!activeUser || !activeUser.emailVerifiedAt) {
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  const jwtPayload = {
-    userId: activeUser?._id?.toString() as string,
-    name: activeUser?.name || '',
-    email: activeUser.email,
-    role: activeUser?.role,
-    phone: activeUser?.phone,
-  };
-
   const accessToken = createToken({
-    payload: jwtPayload,
+    payload: buildJwtPayload(activeUser),
     access_secret: config.jwt_access_secret as string,
     expity_time: config.jwt_access_expires_in as string,
   });
@@ -320,24 +275,3 @@ export const authServices = {
   resetPassword,
   refreshToken,
 };
-
-// <Table
-//   dataSource={mappedOrders}
-//   columns={[
-//     {
-//       title: "Order ID",
-//       dataIndex: "orderId",
-//       render: (text, record) => (
-//         <Link
-//           to={{
-//             pathname: `/orders-received-details/${record.orderId}`, // Pass the product ID
-//             state: { order: record }, // Pass the order object as state
-//           }}
-//         >
-//           {text}
-//         </Link>
-//       ),
-//     },
-//     // other columns
-//   ]}
-// />

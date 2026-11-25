@@ -2,20 +2,13 @@ import catchAsync from '../../utils/catchAsync';
 import { otpServices } from './otp.service';
 import sendResponse from '../../utils/sendResponse';
 import { Request, Response } from 'express';
-import { getTokenFromRequest } from '../../utils/tokenManage';
-import config from '../../config';
-import { generateOtp } from '../../utils/otpGenerator';
-import { TPurposeType } from './otp.interface';
-import moment from 'moment';
-import { otpSendEmail } from '../../utils/eamilNotifiacation';
 import httpStatus from 'http-status';
+import { getTokenFromRequest } from '../../utils/tokenManage';
 
 const resendOtp = catchAsync(async (req: Request, res: Response) => {
   const token = getTokenFromRequest(req);
 
-  const {purpose} = req.body;
-
-  await otpServices.resendOtpEmail({ token,purpose });
+  await otpServices.resendCode({ token });
 
   sendResponse(res, {
     statusCode: httpStatus.OK,

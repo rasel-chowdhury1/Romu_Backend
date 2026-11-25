@@ -37,7 +37,7 @@ const userCreateVarification = catchAsync(async (req, res) => {
 
 const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
   if (req?.file) {
-    req.body.profileImage = storeFile('profile', req?.file?.filename);
+    req.body.avatarUrl = storeFile('profile', req?.file?.filename);
   }
 
   const result = await userService.updateUser(req?.user?.userId, req.body);
