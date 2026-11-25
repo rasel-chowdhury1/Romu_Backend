@@ -2,7 +2,8 @@
 
 REST API for the Romù meditation and breathwork app and its Content Studio admin dashboard.
 
-- **Spec (data model and business rules):** [docs/SPEC.md](docs/SPEC.md)
+- **Spec (meaning and business rules):** [docs/SPEC.md](docs/SPEC.md)
+- **Mongo schema (collections, fields, indexes, delete rules):** [docs/SCHEMA.md](docs/SCHEMA.md)
 - **Designs:** [docs/designs/](docs/designs/) (`Romu_App.pdf`, `Romu_Dashboard.pdf`)
 - **Conventions for contributors and Claude Code:** [CLAUDE.md](CLAUDE.md)
 
@@ -15,8 +16,21 @@ Node.js, TypeScript, Express 4, MongoDB with Mongoose 8, Zod validation, JWT aut
 ```bash
 npm install
 cp .env.example .env   # then fill in the values
+docker compose up -d   # local MongoDB replica set (see below)
 npm run dev            # API on http://<IP>:<PORT>, routes under /api/v1
 ```
+
+### Local MongoDB
+
+The backend uses multi-document transactions, which MongoDB only supports on a replica set. A standalone `mongod` will fail on those writes. `docker-compose.yml` runs `mongo:8` as a single-node replica set (`rs0`) and initiates it automatically on first start; `docker compose ps` shows `healthy` once it is ready.
+
+```bash
+docker compose up -d
+# .env
+DATABASE_URL=mongodb://127.0.0.1:27018/romu?directConnection=true
+```
+
+It listens on host port **27018** so it doesn't clash with a local `mongod` on 27017 (change it with `MONGO_PORT`). Data persists in the `mongo-data` volume; `docker compose down -v` wipes it.
 
 On boot the server connects to MongoDB and creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists.
 

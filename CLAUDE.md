@@ -2,16 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Romù source of truth: `docs/SPEC.md` (data model, enums, indexes, business rules) and `docs/designs/` (app + Content Studio PDFs). Follow the existing patterns in this repo; do not introduce new frameworks unless asked. `docs/SPEC.md` §10 lists open product questions: ask, don't guess.
+Romù source of truth: `docs/SPEC.md` = meaning and business rules; `docs/SCHEMA.md` = the Mongo shape (collections, embedded docs, fields, indexes, delete cascades); `docs/designs/` = app + Content Studio PDFs. Build models from SCHEMA.md; if it and SPEC.md disagree, ask. Follow the existing patterns in this repo; do not introduce new frameworks unless asked. `docs/SPEC.md` §10 lists open product questions: ask, don't guess.
 
 ## Decisions
-1. **MongoDB + Mongoose stay.** Treat SPEC.md as the logical model: tables → collections, FKs → `ObjectId` refs, 1:1 detail tables → embedded subdocuments (`practices.meditation` / `practices.breathing`), ON DELETE rules → explicit cleanup in the service layer. Keep the spec's fields, enums, unique indexes and business rules.
+1. **MongoDB + Mongoose stay.** SCHEMA.md maps SPEC.md: tables → collections, FKs → `ObjectId` refs, 1:1 detail tables → embedded subdocuments (`practices.meditation` / `practices.breathing`), ON DELETE rules → explicit cleanup in the service layer. Multi-document writes marked ⚛ in SCHEMA.md use transactions, so MongoDB must be a replica set (`docker compose up -d` locally).
 2. **Billing is Apple/Google in-app purchases** mirrored from store notifications, per the spec. Stripe has been removed; don't reintroduce it.
 3. **Admins get a separate `Admin` model** (its own phase). Until then admins are `User` documents with `role: 'admin'`.
 4. **Job-portal code is gone** (jobs, applications, candidates/employers, chat, Socket.IO, Stripe, OpenAI CV parsing, Staff Secure branding). Push notifications will be rebuilt with FCM.
 
 ## Commands
 ```bash
+docker compose up -d # MongoDB 8 single-node replica set on host port 27018
 npm run dev          # ts-node-dev src/server.ts
 npx tsc --noEmit     # type-check (the only automated check)
 npm run build        # tsc -> dist/;  npm run start:prod runs dist/server.js
