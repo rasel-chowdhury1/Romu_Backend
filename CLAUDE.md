@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Romù source of truth: `docs/SPEC.md` (data model, enums, indexes, business rules) and `docs/designs/` (app + Content Studio PDFs). Follow the existing patterns in this repo; do not introduce new frameworks unless asked. `docs/SPEC.md` §10 lists open product questions: ask, don't guess.
+
+## Decisions
+1. **MongoDB + Mongoose stay.** Treat SPEC.md as the logical model: tables → collections, FKs → `ObjectId` refs, 1:1 detail tables → embedded subdocuments (`practices.meditation` / `practices.breathing`), ON DELETE rules → explicit cleanup in the service layer. Keep the spec's fields, enums, unique indexes and business rules.
+2. **Billing is Apple/Google in-app purchases** mirrored from store notifications, per the spec. Stripe has been removed; don't reintroduce it.
+3. **Admins get a separate `Admin` model** (its own phase). Until then admins are `User` documents with `role: 'admin'`.
+4. **Job-portal code is gone** (jobs, applications, candidates/employers, chat, Socket.IO, Stripe, OpenAI CV parsing, Staff Secure branding). Push notifications will be rebuilt with FCM.
+
+## Commands
+```bash
+npm run dev          # ts-node-dev src/server.ts
+npx tsc --noEmit     # type-check (the only automated check)
+npm run build        # tsc -> dist/;  npm run start:prod runs dist/server.js
+npm run lint         # eslint
+```
+There is no test framework.
+
+## Architecture
+Express 4 + TypeScript (strict, CommonJS). `src/server.ts` connects Mongo, seeds the default admin (`DB/createDefaultAdmin.ts`) and starts HTTP; `src/app.ts` wires middleware. Code lives in `src/app/`.
+
+Each feature is `src/app/modules/<name>/` with **route → controller → service → model**:
+- `x.route.ts`: an Express `Router` chaining per-route middleware in this order: `limiter`, `auth(...roles)`, Multer `upload.single/fields`, `parseData()`, `validateRequest(schema)`, controller. Register it in `routes/index.ts` (`moduleRoutes`, mounted at `/api/v1`).
+- `x.controller.ts`: each handler is wrapped in `catchAsync` and replies with `sendResponse(res, { statusCode, success, message, meta?, data })`. No logic and no DB calls here.
+- `x.service.ts`: business logic and Mongoose. Fail with `throw new AppError(httpStatus.X, 'message')`.
+- `x.model.ts` / `x.interface.ts` / `x.validation.ts` (Zod) / `x.constants.ts`.
+- Controllers and services each export one object (`export const userService = { ... }`).
+
+Shared pieces:
+- **Validation:** `validateRequest` parses `{ body, files, file, cookies }`, so schemas are `z.object({ body: z.object({...}) })`. `params`/`query` are not validated. For multipart, the client sends JSON in a `data` field and `parseData()` swaps it into `req.body`.
+- **Errors:** `middleware/globalErrorhandler.ts` normalizes Zod, Mongoose (validation/cast/11000) and Multer errors plus `AppError` into `{ success:false, message, errorSources }`. `err` and `stack` are only included when `NODE_ENV=development`.
+- **Auth:** `auth(...roles)` reads `Authorization: Bearer` or a `token` header (via `getTokenFromRequest`), verifies the JWT, rejects blocked users, and sets `req.user` to the decoded payload (`userId`, `role`, …), not the user document.
+- **Token purposes:** signup and password-reset tokens share the access secret and carry a `purpose` claim (`TOKEN_PURPOSE` in `utils/tokenManage.ts`). Every step checks it, and `auth()` rejects any token with a purpose. Keep this for any new OTP/token flow.
+- **Lists:** `builder/QueryBuilder.ts`: `new QueryBuilder(Model.find(), req.query).search(fields).filter().sort().paginate().fields()`, then `.modelQuery` and `.countTotal()` for `meta`.
+- **User model:** `password` is `select:false` and hashed in `pre('save')`; soft delete via `isDeleted` is applied in `pre(find/findOne/aggregate)` hooks. Note the spec requires a **hard** delete for accounts.
+- **Uploads:** `fileUpload('./public/uploads/<dir>')` (Multer disk storage). Store paths with `storeFile`/`storeFiles` from `utils/fileHelper.ts` (`/uploads/<dir>/<file>`, served statically from `public/`).
+- **Email:** `utils/mailSender.ts` `sendEmail(to, subject, html)`; templates in `utils/eamilNotifiacation.ts`. There's no queue: background work is `process.nextTick` fire-and-forget.
+- **Config:** read env only via `src/app/config/index.ts`. `.env` is git-ignored; keep `.env.example` keys-only.
+- **`GET /`:** monitoring page behind HTTP Basic auth (`middleware/monitorAuth.ts`, `MONITOR_USERNAME`/`MONITOR_PASSWORD`).
+
+## Security
+- `server.ts` once contained an injected backdoor (base64 URL → fetch → `eval`). Treat any `eval`, `new Function`, decoded URLs or fetch-then-execute code as malicious, and flag it.
+- Credentials from the pre-git `.env` should be treated as leaked and rotated.
+
+## Known issues (fix during the spec rewrite)
+- The signup token carries the plaintext password. Move to the spec flow (create unverified user → `email_verified_at`).
+- OTPs are stored in plaintext. The spec wants `code_hash`, an attempts limit and a resend cooldown.
+- There is no refresh-token storage or revocation (spec: `auth_sessions`).
+- `mailSender.ts` hardcodes the GoDaddy SMTP host.
