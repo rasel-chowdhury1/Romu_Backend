@@ -1,6 +1,7 @@
 import catchAsync from '../../utils/catchAsync';
 import { Request, Response } from 'express';
 import { authServices } from './auth.service';
+import { socialAuthService } from './socialAuth.service';
 import sendResponse from '../../utils/sendResponse';
 import httpStatus from 'http-status';
 import { getTokenFromRequest } from '../../utils/tokenManage';
@@ -14,6 +15,18 @@ const login = catchAsync(async (req: Request, res: Response) => {
     statusCode: httpStatus.OK,
     success: true,
     message: 'Logged in successfully',
+    data: result,
+  });
+});
+
+// Apple / Google sign-in (also signs up and links accounts)
+const socialSignIn = catchAsync(async (req: Request, res: Response) => {
+  const result = await socialAuthService.socialSignIn(req.body);
+
+  sendResponse(res, {
+    statusCode: result.isNewUser ? httpStatus.CREATED : httpStatus.OK,
+    success: true,
+    message: 'Signed in successfully',
     data: result,
   });
 });
@@ -117,6 +130,7 @@ const refreshToken = catchAsync(async (req: Request, res: Response) => {
 
 export const authControllers = {
   login,
+  socialSignIn,
   logout,
   changePassword,
   forgotPassword,

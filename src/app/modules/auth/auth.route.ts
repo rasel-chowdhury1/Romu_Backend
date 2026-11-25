@@ -18,6 +18,13 @@ authRoutes
   )
 
   .post(
+    '/social',
+    limiter.loginLimiter,
+    validateRequest(authValidation.socialSignInSchema),
+    authControllers.socialSignIn,
+  )
+
+  .post(
     '/refresh',
     validateRequest(authSessionValidation.refreshSchema),
     authControllers.refreshToken,

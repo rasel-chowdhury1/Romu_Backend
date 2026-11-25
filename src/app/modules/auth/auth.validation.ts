@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { clientContextShape } from '../authSession/authSession.validation';
 import { passwordSchema } from '../user/user.validation';
+import { SOCIAL_PROVIDERS } from '../user/user.constants';
 
 const loginZodValidationSchema = z.object({
   body: z.object({
@@ -10,6 +11,16 @@ const loginZodValidationSchema = z.object({
     password: z.string({
       required_error: 'Password is required!',
     }),
+    ...clientContextShape,
+  }),
+});
+
+const socialSignInSchema = z.object({
+  body: z.object({
+    provider: z.enum(SOCIAL_PROVIDERS),
+    idToken: z.string({ required_error: 'idToken is required!' }).min(1),
+    // Apple sends the name to the app only on the first sign-in.
+    name: z.string().max(100).optional(),
     ...clientContextShape,
   }),
 });
@@ -55,6 +66,7 @@ const resetPasswordValidationSchema = z.object({
 
 export const authValidation = {
   loginZodValidationSchema,
+  socialSignInSchema,
   changePasswordValidationSchema,
   forgetPasswordValidationSchemaByEmail,
   forgetPasswordValidationSchemaByNumber,

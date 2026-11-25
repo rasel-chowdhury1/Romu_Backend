@@ -2,6 +2,12 @@ import dotenv from 'dotenv';
 import path from 'path';
 dotenv.config({ path: path.join((process.cwd(), '.env')) });
 
+const list = (value?: string) =>
+  (value || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
 const aws = {
   accessKeyId: process.env.S3_BUCKET_ACCESS_KEY,
   secretAccessKey: process.env.S3_BUCKET_SECRET_ACCESS_KEY,
@@ -33,6 +39,9 @@ export default {
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,
   frontend_url: process.env.FRONTEND_URL,
+  // Accepted `aud` values for Apple / Google identity tokens
+  apple_client_ids: list(process.env.APPLE_CLIENT_IDS),
+  google_client_ids: list(process.env.GOOGLE_CLIENT_IDS),
   monitor_username: process.env.MONITOR_USERNAME,
   monitor_password: process.env.MONITOR_PASSWORD,
 };
