@@ -24,8 +24,12 @@ const createUser = catchAsync(async (req: Request, res: Response) => {
 const userCreateVarification = catchAsync(async (req, res) => {
   const token = getTokenFromRequest(req);
 
-  const { otp } = req.body;
-  const newUser = await userService.otpVerifyAndCreateUser({ otp, token });
+  const { otp, device, rememberMe, timezone } = req.body;
+  const newUser = await userService.otpVerifyAndCreateUser({
+    otp,
+    token,
+    context: { device, rememberMe, timezone },
+  });
 
   return sendResponse(res, {
     statusCode: httpStatus.OK,

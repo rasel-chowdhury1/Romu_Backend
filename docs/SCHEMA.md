@@ -163,14 +163,18 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | userId | ObjectId → User | ✓ | |
 | deviceId | ObjectId → UserDevice | | `null` |
 | refreshTokenHash | String | ✓ | |
+| previousRefreshTokenHashes | [String] | | `[]` |
 | rememberMe | Boolean | | `false` |
 | expiresAt | Date | ✓ | |
 | revokedAt | Date | | `null` |
 | lastUsedAt | Date | | now |
 | createdAt / updatedAt | timestamps | | |
 
-**Indexes:** `{ refreshTokenHash: 1 }` unique; `{ userId: 1, revokedAt: 1 }` ("revoke all except current", "revoke all"); TTL `{ expiresAt: 1 }, expireAfterSeconds: 0` (Mongo removes the session once it expires; revoked sessions stay until then).
-**Rules:** change password → revoke every row for the user except the current one; block → revoke all.
+**Indexes:** `{ refreshTokenHash: 1 }` unique; `{ previousRefreshTokenHashes: 1 }`; `{ userId: 1, revokedAt: 1 }` ("revoke all except current", "revoke all"); TTL `{ expiresAt: 1 }, expireAfterSeconds: 0` (Mongo removes the session once it expires; revoked sessions stay until then).
+**Tokens:** the refresh token is an opaque random string; only its SHA-256 hash is stored. Access tokens (JWT, 15 min) carry the session id as `sid`, and `auth()` rejects them once the session is revoked or expired. Expiry is 30 days, 90 with `rememberMe`, extended on every refresh.
+**Rotation:** each refresh replaces `refreshTokenHash` on the same row (the session id never changes) and pushes the old hash onto `previousRefreshTokenHashes` (last 10 kept). Presenting a rotated-out token revokes every session of the user (theft), except within 10 s of the rotation (the app's own parallel refresh), which only gets a 401. The token of a logged-out session also only gets a 401.
+**Rules:** change password → revoke every row for the user except the current one; password reset (OTP) and block → revoke all; logout → revoke this row and clear its device's `pushToken`.
+**Devices:** SPEC has no install id, so login returns the `user_devices` id and the app sends it back as `device.deviceId`; a known `pushToken` also matches. A push token moving to another account is cleared from the old device.
 **On delete:** removed with the user.
 
 ---

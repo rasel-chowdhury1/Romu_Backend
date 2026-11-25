@@ -29,7 +29,11 @@ if (!fs.existsSync(LOGS_DIR)) {
   fs.mkdirSync(LOGS_DIR, { recursive: true });
 }
 
+// Tests run the app in-process; keep their output and logs/ clean.
+const silent = process.env.NODE_ENV === 'test';
+
 export const logger = createLogger({
+  silent,
   level: "info",
   format: format.combine(
     format.timestamp({ format: "DD-MM-YYYY HH:mm:ss" }),
@@ -58,6 +62,7 @@ const jsonlFormat = format.printf((info) => JSON.stringify(info));
 
 // Error line logger - for logging errors in JSONL format in `app.log`
 export const errorLineLogger = createLogger({
+  silent,
   level: "error",
   format: format.combine(
     format.timestamp({ format: () => new Date().toISOString() }),
@@ -74,6 +79,7 @@ export const errorLineLogger = createLogger({
 
 // Response time logger - for logging response time in JSONL format in `ResponseTime.log`
 export const responseLineLogger = createLogger({
+  silent,
   level: "info",
   format: format.combine(
     format.timestamp({ format: () => new Date().toISOString() }),

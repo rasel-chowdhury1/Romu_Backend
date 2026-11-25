@@ -2,25 +2,13 @@ import catchAsync from '../../utils/catchAsync';
 import { Request, Response } from 'express';
 import { authServices } from './auth.service';
 import sendResponse from '../../utils/sendResponse';
-
-import config from '../../config';
 import httpStatus from 'http-status';
 import { getTokenFromRequest } from '../../utils/tokenManage';
 
 
 // login
 const login = catchAsync(async (req: Request, res: Response) => {
-
   const result = await authServices.login(req.body);
-  const cookieOptions: any = {
-    secure: false,
-    httpOnly: true,
-    maxAge: 31536000000,
-  };
-
-  if (config.NODE_ENV === 'production') {
-    cookieOptions.sameSite = 'none';
-  }
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
@@ -30,13 +18,27 @@ const login = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+// logout: revokes the current session
+const logout = catchAsync(async (req: Request, res: Response) => {
+  const { userId, sid } = req.user;
+  await authServices.logout({ userId, sid });
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Logged out successfully',
+    data: null,
+  });
+});
+
 // change password
 const changePassword = catchAsync(async (req: Request, res: Response) => {
-  const { userId } = req?.user;
+  const { userId, sid } = req.user;
   const { newPassword, oldPassword } = req.body;
 
   const result = await authServices.changePassword({
     userId,
+    sid,
     newPassword,
     oldPassword,
   });
@@ -53,7 +55,7 @@ const changePassword = catchAsync(async (req: Request, res: Response) => {
 const forgotPassword = catchAsync(async (req: Request, res: Response) => {
   const { email } = req.body;
 
-  const result = await authServices.forgotPasswordByEmail(email); 
+  const result = await authServices.forgotPasswordByEmail(email);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
@@ -101,21 +103,21 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-// refresh token
+// refresh: exchanges a refresh token for a new access + refresh token pair
 const refreshToken = catchAsync(async (req: Request, res: Response) => {
-  const refreshToken = req.headers?.refreshToken as string;
-  const result = await authServices.refreshToken(refreshToken);
+  const result = await authServices.refreshToken(req.body);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
-    message: 'Access token retrieved successfully',
+    message: 'Tokens refreshed successfully',
     data: result,
   });
 });
 
 export const authControllers = {
   login,
+  logout,
   changePassword,
   forgotPassword,
   forgotPasswordOtpMatch,

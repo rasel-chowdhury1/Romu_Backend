@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { clientContextShape } from '../authSession/authSession.validation';
+import { passwordSchema } from '../user/user.validation';
 
 const loginZodValidationSchema = z.object({
   body: z.object({
@@ -8,17 +10,16 @@ const loginZodValidationSchema = z.object({
     password: z.string({
       required_error: 'Password is required!',
     }),
+    ...clientContextShape,
   }),
 });
 
-const refreshTokenValidationSchema = z.object({
-  cookies: z.object({
-    refreshToken: z.string({
-      required_error: 'Refresh token is required!',
-    }),
+const changePasswordValidationSchema = z.object({
+  body: z.object({
+    oldPassword: z.string({ required_error: 'Old password is required!' }),
+    newPassword: passwordSchema,
   }),
 });
-
 
 const forgetPasswordValidationSchemaByEmail = z.object({
   body: z.object({
@@ -45,9 +46,7 @@ const otpMatchValidationSchema = z.object({
 });
 const resetPasswordValidationSchema = z.object({
   body: z.object({
-    newPassword: z.string({
-      required_error: 'New Password is required!',
-    }), 
+    newPassword: passwordSchema,
     confirmPassword: z.string({
       required_error: 'New Password is required!',
     }),
@@ -56,7 +55,7 @@ const resetPasswordValidationSchema = z.object({
 
 export const authValidation = {
   loginZodValidationSchema,
-  refreshTokenValidationSchema,
+  changePasswordValidationSchema,
   forgetPasswordValidationSchemaByEmail,
   forgetPasswordValidationSchemaByNumber,
   otpMatchValidationSchema,

@@ -10,20 +10,14 @@ import {
 } from '../../utils/tokenManage';
 import { otpServices } from '../otp/otp.service';
 import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants';
-import { TUser } from '../user/user.interface';
 import { User } from '../user/user.model';
 import { OTPVerifyAndCreateUserProps } from '../user/user.service';
+import { authSessionService } from '../authSession/authSession.service';
+import { TClientContext } from '../authSession/authSession.interface';
 import { TLogin } from './auth.interface';
 
-const buildJwtPayload = (user: TUser) => ({
-  userId: user._id.toString(),
-  name: user.name || '',
-  email: user.email,
-  role: user.role,
-});
-
 // Login
-const login = async (payload: TLogin) => {
+const login = async (payload: TLogin & TClientContext) => {
   const user = await User.isUserActive(payload?.email);
 
   if (!user) {
@@ -42,25 +36,23 @@ const login = async (payload: TLogin) => {
     );
   }
 
-  const jwtPayload = buildJwtPayload(user);
-
-  const accessToken = createToken({
-    payload: jwtPayload,
-    access_secret: config.jwt_access_secret as string,
-    expity_time: config.jwt_access_expires_in as string,
-  });
-
-  const refreshToken = createToken({
-    payload: jwtPayload,
-    access_secret: config.jwt_refresh_secret as string,
-    expity_time: config.jwt_refresh_expires_in as string,
+  const { accessToken, refreshToken, deviceId } = await authSessionService.createSession(user, {
+    device: payload.device,
+    rememberMe: payload.rememberMe,
+    timezone: payload.timezone,
   });
 
   return {
     user,
     accessToken,
     refreshToken,
+    deviceId,
   };
+};
+
+// Logout: revokes the session the access token belongs to.
+const logout = async ({ userId, sid }: { userId: string; sid: string }) => {
+  await authSessionService.revokeSession(sid, userId);
 };
 
 // forgot Password by email
@@ -202,16 +194,21 @@ const resetPassword = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
+  // Whoever had the old password is signed out everywhere.
+  await authSessionService.revokeAllSessions(userId);
+
   return result;
 };
 
-// Change password
+// Change password: keeps the current session, signs out every other device.
 const changePassword = async ({
   userId,
+  sid,
   newPassword,
   oldPassword,
 }: {
   userId: string;
+  sid: string;
   newPassword: string;
   oldPassword: string;
 }) => {
@@ -236,39 +233,23 @@ const changePassword = async ({
     { new: true }
   );
 
+  await authSessionService.revokeAllSessions(userId, { exceptSessionId: sid });
+
   return result;
 };
 
-// Refresh token
-const refreshToken = async (token: string) => {
-  if (!token) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'Token not found');
-  }
-
-  const decoded = verifyToken({
-    token,
-    access_secret: config.jwt_refresh_secret as string,
-  });
-
-  const activeUser = await User.isUserActive(decoded.email);
-
-  if (!activeUser || !activeUser.emailVerifiedAt) {
-    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
-  }
-
-  const accessToken = createToken({
-    payload: buildJwtPayload(activeUser),
-    access_secret: config.jwt_access_secret as string,
-    expity_time: config.jwt_access_expires_in as string,
-  });
-
-  return {
-    accessToken,
-  };
-};
+// Refresh: rotates the refresh token (see authSessionService.refreshSession).
+const refreshToken = async ({
+  refreshToken,
+  timezone,
+}: {
+  refreshToken: string;
+  timezone?: string;
+}) => authSessionService.refreshSession(refreshToken, timezone);
 
 export const authServices = {
   login,
+  logout,
   forgotPasswordOtpMatch,
   changePassword,
   forgotPasswordByEmail,

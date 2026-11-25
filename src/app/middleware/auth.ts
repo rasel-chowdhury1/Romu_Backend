@@ -5,6 +5,7 @@ import { getTokenFromRequest, verifyToken } from '../utils/tokenManage';
 import config from '../config';
 import { User } from '../modules/user/user.model';
 import { USER_STATUS } from '../modules/user/user.constants';
+import { authSessionService } from '../modules/authSession/authSession.service';
 
 const auth = (...userRoles: string[]) => {
   return catchAsync(async (req, res, next) => {
@@ -22,12 +23,18 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.FORBIDDEN, 'Invalid or expired token');
     }
 
-    const { role, userId, purpose } = decodeData;
+    const { role, userId, purpose, sid } = decodeData;
 
     // Signup / password-reset tokens share the access secret; they are not
-    // login tokens.
-    if (purpose || !userId || !role) {
+    // login tokens. Every access token belongs to a session.
+    if (purpose || !userId || !role || !sid) {
       throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid access token');
+    }
+
+    // Logout, password change, block and theft detection revoke sessions;
+    // their access tokens stop working immediately.
+    if (!(await authSessionService.isSessionActive(sid, userId))) {
+      throw new AppError(httpStatus.UNAUTHORIZED, 'Session expired. Please log in again.');
     }
 
     // 3️⃣ User Not Found → 404 Not Found

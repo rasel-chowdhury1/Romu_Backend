@@ -22,7 +22,7 @@ userRoutes
 
   .post(
     '/create-user-verify-otp',
-    validateRequest(verifyOtpValidations.verifyOtpZodSchema),
+    validateRequest(verifyOtpValidations.verifySignupOtpZodSchema),
     userController.userCreateVarification,
   )
 

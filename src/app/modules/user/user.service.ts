@@ -8,7 +8,10 @@ import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage
 import { USER_ROLE, USER_STATUS } from './user.constants'
 import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
+import mongoose from 'mongoose'
 import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants'
+import { authSessionService } from '../authSession/authSession.service'
+import { TClientContext } from '../authSession/authSession.interface'
 
 export interface OTPVerifyAndCreateUserProps {
   otp: string
@@ -69,11 +72,12 @@ const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'pa
   })
 }
 
-// Signup step 2: check the code, mark the email verified, return an access token.
+// Signup step 2: check the code, mark the email verified, start a session.
 const otpVerifyAndCreateUser = async ({
   otp,
   token,
-}: OTPVerifyAndCreateUserProps) => {
+  context = {},
+}: OTPVerifyAndCreateUserProps & { context?: TClientContext }) => {
   if (!token) {
     throw new AppError(httpStatus.BAD_REQUEST, 'Token not found')
   }
@@ -124,20 +128,12 @@ const otpVerifyAndCreateUser = async ({
     console.error('Welcome email failed:', err);
   });
 
-  // Generate access token
-  const jwtPayload = {
-    userId: user._id.toString(),
-    name: user.name || '',
-    email: user.email,
-    role: user.role,
-    status: user.status,
-  }
+  const { accessToken, refreshToken, deviceId } = await authSessionService.createSession(
+    user,
+    context,
+  )
 
-  return createToken({
-    payload: jwtPayload,
-    access_secret: config.jwt_access_secret as string,
-    expity_time: '5m',
-  })
+  return { user, accessToken, refreshToken, deviceId }
 }
 
 // Fields a user may change on their own profile.
@@ -178,13 +174,24 @@ const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
     throw new AppError(httpStatus.BAD_REQUEST, 'Status not found');
   }
 
-  const user = await User.findByIdAndUpdate(
-    id,
-    { status, blockedAt: status === 'blocked' ? new Date() : null },
-    { new: true },
-  );
+  // ⚛ Blocking signs the user out everywhere; billing is untouched.
+  return mongoose.connection.transaction(async (session) => {
+    const user = await User.findByIdAndUpdate(
+      id,
+      { status, blockedAt: status === USER_STATUS.BLOCKED ? new Date() : null },
+      { new: true, session },
+    );
 
-  return user;
+    if (!user) {
+      throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+    }
+
+    if (status === USER_STATUS.BLOCKED) {
+      await authSessionService.revokeAllSessions(user._id, { session });
+    }
+
+    return user;
+  });
 }
 
 const deleteUser = async (id: string) => {
