@@ -224,11 +224,22 @@ const setOnboardingGoal = async (userId: string, goal: OnboardingGoal) => {
 // ⚛ Hard delete (SPEC: GDPR). Removes everything that belongs to the user;
 // subscriptions and payments are kept with userId = null (tax records).
 // Used by DELETE /users/me and the unverified-user cleanup job.
-const deleteAccount = async (userId: string | Types.ObjectId) => {
+// With onlyIfUnverified, a user who verified in the meantime is skipped
+// (returns false) instead of deleted.
+const deleteAccount = async (
+  userId: string | Types.ObjectId,
+  { onlyIfUnverified = false }: { onlyIfUnverified?: boolean } = {},
+) => {
+  let deleted = false
+
   const avatarUrl = await mongoose.connection.transaction(async (session) => {
+    deleted = false
     const user = await User.findById(userId).session(session)
     if (!user) {
       throw new AppError(httpStatus.NOT_FOUND, 'User not found')
+    }
+    if (onlyIfUnverified && user.emailVerifiedAt) {
+      return undefined
     }
 
     const byUser = { userId: user._id }
@@ -243,11 +254,13 @@ const deleteAccount = async (userId: string | Types.ObjectId) => {
     await Payment.updateMany(byUser, { userId: null }, opts)
     await User.deleteOne({ _id: user._id }, opts)
 
+    deleted = true
     return user.avatarUrl
   })
 
   // Files can't be part of the transaction; remove after commit.
   if (avatarUrl) deleteFile(avatarUrl)
+  return deleted
 }
 
 const getMyProfile  = async (userId: string) => {

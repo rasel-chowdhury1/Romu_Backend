@@ -9,6 +9,7 @@ import colors from 'colors'; // Ensure correct import
 import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
 import { logger } from './app/utils/logger';
+import { startScheduledJobs } from './app/jobs';
 import 'dotenv/config';
 
 
@@ -44,6 +45,9 @@ async function main() {
 
     //create a defult admin
     createDefaultAdmin()
+
+    // Scheduled jobs (unverified-user cleanup)
+    startScheduledJobs()
 
 
     // Start HTTP server
