@@ -27,40 +27,15 @@ const userSchema = new Schema<TUser>(
 
     role: {
       type: String,
-      enum: [USER_ROLE.USER,USER_ROLE.ADMIN],
+      enum: [USER_ROLE.USER, USER_ROLE.ADMIN],
+      default: USER_ROLE.USER,
     },
 
-    companyName: {
-      type: String,
-      default: '',
-    },
-    
     phone: {
       type: String,
       default: ""
     },
-    
-    candidateProfileId: {
-      type: Schema.Types.ObjectId,
-      ref: 'CandidateProfile',
-      default: null,
-    },
-    mySubscriptionsId: {
-      type: Schema.Types.ObjectId,
-      ref: "MySubscription",
-    },
-    subscriptionType: {
-      type: String,
-      enum: ['Bronze', 'Platinum', 'Diamond'],
-    },
-    hasActiveSubscription: {
-      type: Boolean,
-      default: false
-    },
-    stipeCustomerId: {
-      type: String,
-      default: "",
-    },
+
     status: {
       type: String,
       enum: ['active', 'blocked'],

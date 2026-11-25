@@ -1,4 +1,3 @@
-import { time } from 'console';
 import dotenv from 'dotenv';
 import path from 'path';
 dotenv.config({ path: path.join((process.cwd(), '.env')) });
@@ -10,13 +9,8 @@ const aws = {
   bucket: process.env.AWS_BUCKET_NAME,
 };
 
-const stripe = {
-  stripe_api_key: process.env.STRIPE_API_KEY,
-  stripe_api_secret: process.env.STRIPE_API_SECRET,
-  stripe_webhook_secret: process.env.STRIPE_WEBHOOK_SECRET,
-};
-
 export default {
+  project_name: process.env.PROJECT_NAME || 'Romù',
   timezone: process.env.APP_TIMEZONE,
   NODE_ENV: process.env.NODE_ENV,
   port: process.env.PORT,
@@ -37,12 +31,7 @@ export default {
   contact_email: process.env.CONTACT_EMAIL,
   otp_expire_time: process.env.OTP_EXPIRE_TIME,
   otp_token_expire_time: process.env.OTP_TOKEN_EXPIRE_TIME,
-  socket_port: process.env.SOCKET_PORT,
-  stripe_secret: process.env.STRIPE_API_SECRET,
-  stripe_key: process.env.STRIPE_API_KEY,
-  openai_api_key: process.env.OPENAI_API_KEY,
   aws,
-  stripe,
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,
   frontend_url: process.env.FRONTEND_URL,

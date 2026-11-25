@@ -30,7 +30,7 @@ authRoutes
 
   .patch(
     '/change-password',
-    auth(USER_ROLE.CANDIDATE, USER_ROLE.EMPLOYER, USER_ROLE.ADMIN),
+    auth(USER_ROLE.USER, USER_ROLE.ADMIN),
     authControllers.changePassword,
   )
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+// Role is not accepted from the client: every signup creates a 'user'.
 const userValidationSchema = z.object({
   body: z.object({
     name: z
@@ -10,12 +11,16 @@ const userValidationSchema = z.object({
     password: z
       .string()
       .min(6, { message: 'Password must be at least 6 characters long' }),
-    role: z.enum(['candidate', 'employer'], {
-      message: 'Role must be either candidate or employer',
-    }),
+  }),
+});
+
+const updateUserStatusSchema = z.object({
+  body: z.object({
+    status: z.enum(['active', 'blocked']),
   }),
 });
 
 export const userValidation = {
   userValidationSchema,
+  updateUserStatusSchema,
 };

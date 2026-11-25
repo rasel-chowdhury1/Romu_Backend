@@ -23,7 +23,7 @@ export const sendEmail = async (to: string, subject: string, html: string) => {
   try {
     console.log('mail send started =>>>> ');
     await transporter.sendMail({
-      from: `"Staff Secure Ltd " <${config.nodemailer_host_email}>`,
+      from: `"${config.project_name}" <${config.nodemailer_host_email}>`,
       to,
       subject,
       text: '',

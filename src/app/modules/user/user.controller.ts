@@ -4,9 +4,7 @@ import sendResponse from '../../utils/sendResponse';
 import { userService } from './user.service';
 
 import httpStatus from 'http-status';
-import { storeFile, storeFiles } from '../../utils/fileHelper';
-import AppError from '../../error/AppError';
-import { User } from './user.model';
+import { storeFile } from '../../utils/fileHelper';
 import { getTokenFromRequest } from '../../utils/tokenManage';
 
 
@@ -37,23 +35,6 @@ const userCreateVarification = catchAsync(async (req, res) => {
   });
 });
 
-const createCandidateFromAdmin = catchAsync(async (req: Request, res: Response) => {
-
-  const { userId } = req.user;
-  if (req?.file) {
-    req.body.cv = storeFile('profile', req?.file?.filename);
-  }
-
-  const result = await userService.createCandidateFromAdmin(userId, req.body);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'Candidate created successfully',
-    data: result,
-  });
-})
-
 const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
   if (req?.file) {
     req.body.profileImage = storeFile('profile', req?.file?.filename);
@@ -68,64 +49,6 @@ const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
     data: result,
   });
 });
-
-const updateCandidateProfile = catchAsync(async (req: Request, res: Response) => {
-
-  const {userId} = req.user;
-
-  // const isExist = await User.IsUserExistById(userId);
-
-  const isExist = await User.findById(userId).populate("candidateProfileId").lean();
-
-  if (!isExist) {
-    throw new AppError(httpStatus.NOT_FOUND, 'User not found');
-  }
-
-
-  //   // Check if there are uploaded files
-  if (req.files) {
-    try {
-      // Use storeFiles to process all uploaded files
-      const filePaths = storeFiles(
-        'profile',
-        req.files as { [fieldName: string]: Express.Multer.File[] },
-      );
-
-
-      if ( filePaths.image && filePaths.image.length > 0) {
-        req.body.profileImage = filePaths.image[0];
-      }
-
-      
-      if ( filePaths.cv && filePaths.cv.length > 0) {
-        req.body.cv = filePaths.cv[0];
-      }
-      // Set documents (multiple files)
-      if (filePaths.documents && filePaths.documents.length > 0) {
-        req.body.documentAndCertifications = filePaths.documents; // Assign full array of documents
-      }
-
-    } catch (error: any) {
-      console.error('Error processing files:', error.message);
-      return sendResponse(res, {
-        statusCode: httpStatus.BAD_REQUEST,
-        success: false,
-        message: 'Failed to process uploaded files',
-        data: null,
-      });
-    }
-  }
-
-  const result = await userService.updateUserCandidateProfile(isExist, req.body);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'Candidateprofile updated successfully',
-    data: result,
-  });
-
-})
 
 const updateUserStatus = catchAsync(async (req, res) => {
 
@@ -154,59 +77,24 @@ const getMyProfile = catchAsync(async (req, res) => {
   });
 })
 
-const getMyCandidateProfile = catchAsync(async (req, res) => {
-  const { userId } = req.user;
-
- const result = await userService.getMyCandidateProfile(userId);
-
- sendResponse(res, {
-   statusCode: httpStatus.OK,
-   success: true,
-   message: 'My candidate profile fetched successfully',
-   data: result,
- });
-})
-
-
-const getAllCandidates = catchAsync(async (req, res) => {
-  const result = await userService.getAllCandidates(req.query);
+const getAllUsers = catchAsync(async (req, res) => {
+  const { meta, result } = await userService.getAllUsers(req.query);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
-    message: 'Candidates fetched successfully',
+    message: 'Users fetched successfully',
+    meta,
     data: result,
   });
 })
-
-const getAllEmployers = catchAsync(async (req, res) => {
-  const result = await userService.getAllEmployers(req.query);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'Employers fetched successfully',
-    data: result,
-  });
-
-})
-
-
-
-
-
-
 
 
 export const userController = {
   createUser,
-  createCandidateFromAdmin,
   userCreateVarification,
   updateMyProfile,
-  updateCandidateProfile,
   updateUserStatus,
   getMyProfile,
-  getMyCandidateProfile,
-  getAllCandidates,
-  getAllEmployers,
+  getAllUsers,
 };

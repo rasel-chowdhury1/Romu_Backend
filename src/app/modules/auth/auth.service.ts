@@ -15,8 +15,6 @@ import { TUser } from '../user/user.interface';
 import { User } from '../user/user.model';
 import { OTPVerifyAndCreateUserProps } from '../user/user.service';
 import { TLogin } from './auth.interface';
-import { Types } from 'mongoose';
-import { CandidateProfile } from '../candidateProfile/candidateProfile.model';
 
 // Login
 const login = async (payload: TLogin) => {
@@ -30,38 +28,12 @@ const login = async (payload: TLogin) => {
     throw new AppError(httpStatus.BAD_REQUEST, 'Password does not match');
   }
 
-  let isCvExist = false;
-
-  if(user.candidateProfileId){
-    const candidateProfile = await CandidateProfile.findById(user.candidateProfileId);
-
-    if(candidateProfile?.cv){
-      isCvExist = true;
-    }
-  }
-
-  const jwtPayload: {
-    userId: string;
-    name: string;
-    companyName: string;
-    role: string;
-    email: string;
-    phone?: string;
-    candidateProfileId?: Types.ObjectId | null;
-    isCvExist?: boolean,
-    mySubscriptionId?: any,
-    hasActiveSubscription?: boolean
-  } = {
+  const jwtPayload = {
     userId: user?._id?.toString() as string,
     name: user.name || '',
-    companyName: user.companyName || '',
     email: user.email,
     role: user?.role,
     phone: user?.phone,
-    candidateProfileId: user.candidateProfileId || null,
-    isCvExist,
-    mySubscriptionId: user.mySubscriptionsId || "",
-    hasActiveSubscription: user.hasActiveSubscription
   };
 
   const accessToken = createToken({
@@ -321,22 +293,12 @@ const refreshToken = async (token: string) => {
     throw new AppError(httpStatus.NOT_FOUND, 'User not found');
   }
 
-  const jwtPayload: {
-    userId: string;
-    name: string;
-    companyName: string;
-    email: string;
-    role: string;
-    phone?: string;
-    candidateProfileId?: Types.ObjectId | null;
-  } = {
+  const jwtPayload = {
     userId: activeUser?._id?.toString() as string,
     name: activeUser?.name || '',
-    companyName: activeUser.companyName || '',
     email: activeUser.email,
     role: activeUser?.role,
     phone: activeUser?.phone,
-    candidateProfileId: activeUser?.candidateProfileId,
   };
 
   const accessToken = createToken({

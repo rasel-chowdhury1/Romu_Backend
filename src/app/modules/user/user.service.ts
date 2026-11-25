@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import httpStatus from 'http-status'
 import AppError from '../../error/AppError'
 import { User } from './user.model'
@@ -9,27 +7,18 @@ import { generateOptAndExpireTime } from '../otp/otp.utils'
 import { TPurposeType } from '../otp/otp.interface'
 import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
 import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
-import mongoose, { Types } from 'mongoose'
-import { getAdminId } from '../../DB/adminStrore'
-import { emitNotification } from '../../../socketIo'
-import { USER_ROLE, USER_STATUS, UserRole } from './user.constants'
-import { CandidateProfile } from '../candidateProfile/candidateProfile.model'
+import { USER_ROLE, USER_STATUS } from './user.constants'
 import { TUser, TUserCreate } from './user.interface'
-import { ChatService } from '../chat/chat.service'
 import QueryBuilder from '../../builder/QueryBuilder'
-import { ICandidateProfile } from '../candidateProfile/candidateProfile.interface'
-import { MySubscription } from '../mySubscription/mySubscription.model'
-import { Application } from '../application/application.model'
-import Message from '../message/message.model'
 
 export interface OTPVerifyAndCreateUserProps {
   otp: string
   token: string
 }
 
-const createUserToken = async (payload: TUserCreate) => {
+const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'password'>) => {
 
-  const { name, email, password, role, companyName, phone, location, area, postalCode, county,   designation,   } = payload
+  const { name, email, password } = payload
 
   // user exist check
   const userExist = await User.isUserExist(email)
@@ -45,7 +34,7 @@ const createUserToken = async (payload: TUserCreate) => {
 
   const { otp, expiredAt } = generateOptAndExpireTime()
 
-  let otpPurpose: TPurposeType = 'email-verification'
+  const otpPurpose: TPurposeType = 'email-verification'
 
   if (isExist && !isExpireOtp) {
     throw new AppError(httpStatus.BAD_REQUEST, 'otp-exist. Check your email.')
@@ -68,34 +57,22 @@ const createUserToken = async (payload: TUserCreate) => {
     })
   }
 
-  const otpBody: Partial<TUserCreate> = {
-    name,
-    email,
-    password,
-    role,
-    companyName,
-    phone,
-    location,
-    designation,
-    area,
-    postalCode,
-    county
-  }
-
   // send email
   process.nextTick(async () => {
     await otpSendEmail({
       sentTo: email,
       subject: 'Your one time otp for email  verification',
-      name: 'Customer',
+      name: name || '',
       otp,
       expiredAt: expiredAt,
     })
   })
 
   // crete token
+  // TODO(spec rewrite): the plaintext password travels inside this token.
+  // Replace with the spec flow (create unverified user, then set email_verified_at).
   const createUserToken = createToken({
-    payload: { ...otpBody, purpose: TOKEN_PURPOSE.SIGNUP },
+    payload: { name, email, password, purpose: TOKEN_PURPOSE.SIGNUP },
     access_secret: config.jwt_access_secret as string,
     expity_time: config.otp_token_expire_time as string | number,
   })
@@ -120,7 +97,7 @@ const otpVerifyAndCreateUser = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'You are not authorised')
   }
 
-  const { name, email, password, role, companyName, phone , location, area, postalCode, county, designation } = decodeData
+  const { name, email, password } = decodeData
 
   // Check OTP
   const isOtpMatch = await otpServices.otpMatch(
@@ -148,205 +125,43 @@ const otpVerifyAndCreateUser = async ({
     )
   }
 
-  // Create user + profile atomically with transaction
-  const session = await mongoose.startSession()
-  session.startTransaction()
+  const user = await User.create({
+    name,
+    email,
+    password,
+    role: USER_ROLE.USER,
+    status: USER_STATUS.ACTIVE,
+  })
 
-  try {
-    const user = await User.create(
-      [
-        {
-          name,
-          email,
-          password,
-          role,
-          companyName,
-          phone,
-          status: USER_STATUS.ACTIVE,
-        },
-      ],
-      { session }
-    )
+  // 🔔 Send welcome email (do not block main flow)
+  sendWelcomeEmail({
+    sentTo: user.email,
+    name: user.name || '',
+  }).catch((err) => {
+    console.error('Welcome email failed:', err);
+  });
 
-    if(user && user[0].role === "candidate") {
-
-      
-
-    const candidateProfiles = await CandidateProfile.create(
-        [
-          {
-            userId: user[0]._id,
-            name,
-            email,
-            location,
-            designation,
-            area,
-            postalCode,
-            county 
-          },
-        ],
-        { session }
-      );
-
-      const candidateProfile = candidateProfiles[0];
-      (user as any).candidateProfileId = candidateProfile._id;
-      await User.findByIdAndUpdate(user[0]._id, { candidateProfileId: candidateProfile._id }, { session });
-    }
-
-
-
-    // create chat with admin
-    await ChatService.createChatWithAdmin(user[0]._id.toString())
-
-    await session.commitTransaction()
-    session.endSession()
-
-    const notificationData = {
-      senderId: user[0]._id,
-      receiverId: getAdminId(),
-      message: 'New user registered',
-    } as any
-
-    console.log({notificationData})
-    // emit notification in background, don’t block response
-    emitNotification(notificationData).catch((err) => {
-      console.error('Notification emit failed:', err)
-    })
-
-    // 🔔 Send welcome email (do not block main flow)
-    sendWelcomeEmail({
-      sentTo: user[0].email,
-      subject:
-        user[0].role === 'employer'
-          ? 'Welcome to Staff Secure'
-          : 'Your Staff Secure Candidate Profile Is Ready',
-      name:
-        user[0].role === 'Employer'
-          ? user[0].companyName || user[0].name
-          : user[0].name as any,
-      role: user[0].role as any,
-    }).catch((err) => {
-      console.error('Welcome email failed:', err);
-    });
-
-    // Generate access token
-    const jwtPayload = {
-      userId: user[0]._id.toString(),
-      name: user[0].name || '',
-      email: user[0].email,
-      role: user[0].role,
-      companyName: user[0].companyName || '',
-      phone: user[0].phone || '',
-      CandidateProfileId: user[0].candidateProfileId || '',
-      status: user[0].status,
-    }
-
-    return createToken({
-      payload: jwtPayload,
-      access_secret: config.jwt_access_secret as string,
-      expity_time: '5m',
-    })
-  } catch (error) {
-
-    console.log("error", error  )
-    await session.abortTransaction()
-    session.endSession()
-    throw new AppError(httpStatus.BAD_REQUEST, 'User creation failed')
+  // Generate access token
+  const jwtPayload = {
+    userId: user._id.toString(),
+    name: user.name || '',
+    email: user.email,
+    role: user.role,
+    phone: user.phone || '',
+    status: user.status,
   }
+
+  return createToken({
+    payload: jwtPayload,
+    access_secret: config.jwt_access_secret as string,
+    expity_time: '5m',
+  })
 }
-
-
-
-const createCandidateFromAdmin = async ( adminId: string ,payload: {
-  name: string
-  email: string
-  password?: string
-  cv: string // file URL/path after upload
-}) => {
-
-  // Check if user already exists
-  const userExist = await User.isUserExist(payload.email)
-  if (userExist) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User already exists with this email!')
-  }
-
-  const session = await mongoose.startSession()
-  session.startTransaction()
-
-  try {
-    // Create user
-    const user = await User.create(
-      [
-        {
-          name: payload.name,
-          email: payload.email,
-          password: payload.password || payload.name,
-          role: USER_ROLE.CANDIDATE,
-          status: USER_STATUS.ACTIVE,
-        },
-      ],
-      { session }
-    )
-
-    // Create candidate profile with CV
-    const candidateProfiles = await CandidateProfile.create(
-      [
-        {
-          userId: user[0]._id,
-          name: payload.name,
-          email: payload.email,
-          cv: payload.cv,
-        },
-      ],
-      { session }
-    )
-
-    // Link candidateProfileId back to user
-    await User.findByIdAndUpdate(
-      user[0]._id,
-      { candidateProfileId: candidateProfiles[0]._id },
-      { session }
-    )
-
-    // Create chat with admin
-    await ChatService.createChatWithAdmin(user[0]._id.toString())
-
-    await session.commitTransaction()
-    session.endSession()
-
-    // Notify admin (self-notification or log)
-    const notificationData = {
-      senderId: adminId,
-      receiverId: getAdminId(),
-      message: `Admin created candidate profile for ${payload.name}`,
-    } as any
-
-    emitNotification(notificationData).catch((err) => {
-      console.error('Notification emit failed:', err)
-    })
-
-    return {
-      userId: user[0]._id,
-      candidateProfileId: candidateProfiles[0]._id,
-      name: user[0].name,
-      email: user[0].email,
-      role: user[0].role,
-    }
-
-  } catch (error) {
-    console.log('error', error)
-    await session.abortTransaction()
-    session.endSession()
-    throw new AppError(httpStatus.BAD_REQUEST, 'Candidate creation failed')
-  }
-}
-
-
 
 const updateUser = async (id: string, payload: Partial<TUser>) => {
 
-
-  const { role, email, status, isDeleted,password, ...rest } = payload;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { role, email, status, isDeleted, password, ...rest } = payload;
 
   const isUserExist = await User.findById(id);
 
@@ -354,113 +169,13 @@ const updateUser = async (id: string, payload: Partial<TUser>) => {
     throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
   }
 
-
   const user = await User.findByIdAndUpdate(id, rest, { new: true });
 
   if (!user) {
     throw new AppError(httpStatus.BAD_REQUEST, 'User updating failed');
   }
 
-  if(rest.name !== isUserExist.name && isUserExist.candidateProfileId){
-     await CandidateProfile.updateOne(
-      { _id: isUserExist.candidateProfileId },
-      { name: rest.name }
-    )
-  }
-
   return user;
-};
-
-const updateUserCandidateProfile = async (
-  user: any,
-  payload: Partial<ICandidateProfile>
-) => {
-  if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
-  }
-
-
-  // Destructure payload and prevent email update
-  const { email, profileImage, ...rest } = payload;
-
-
-  let candidateProfile;
-
-  if (user.candidateProfileId) {
-    
-    // Update existing candidate profile
-    candidateProfile = await CandidateProfile.findByIdAndUpdate(
-      user.candidateProfileId,
-      rest,
-      { new: true }
-    );
-
-    if (!candidateProfile) {
-      throw new AppError(httpStatus.BAD_REQUEST, 'Candidate profile update failed');
-    }
-
-  } else {
-    
-    rest.userId = user._id;
-    (rest as any).email = user.email;
-    console.log({ rest });
-    // Create new candidate profile
-    candidateProfile = await CandidateProfile.create(rest);
-    user.candidateProfileId = candidateProfile._id as mongoose.Types.ObjectId;
-  }
-
-  // Update user's name if provided
-  if (rest.name) {
-    user.name = rest.name;
-  }
-
-    if(profileImage){
-    user.profileImage = profileImage;
-  }
-
-  const isCvExist = user.candidateProfileId.cv ? true : rest.cv ? true : false;
-
-    const jwtPayload: {
-      userId: string;
-      name: string;
-      companyName: string;
-      email: string;
-      role: string;
-      candidateProfileId:  Types.ObjectId | null;
-      isCvExist?: boolean
-    } = {
-      userId: user?._id?.toString() as string,
-      name: rest.name || user.name || '',
-      companyName: user.companyName || '',
-      email: user.email,
-      role: user?.role,
-      candidateProfileId: user.candidateProfileId._id || null,
-      isCvExist
-    };
-  
-    const accessToken = createToken({
-      payload: jwtPayload,
-      access_secret: config.jwt_access_secret as string,
-      expity_time: config.jwt_access_expires_in as string,
-    });
-  
-    const refreshToken = createToken({
-      payload: jwtPayload,
-      access_secret: config.jwt_refresh_secret as string,
-      expity_time: config.jwt_refresh_expires_in as string,
-    });
-
-    await User.findByIdAndUpdate(
-      user._id,
-      {
-        name: rest.name ?? user.name,
-        profileImage: profileImage ?? user.profileImage,
-        candidateProfileId: user.candidateProfileId,
-      },
-      { new: true }
-    );
-
-  return {  accessToken, refreshToken, candidateProfile };
 };
 
 const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
@@ -478,239 +193,39 @@ const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
   return user;
 }
 
-
-
 const deleteUser = async (id: string) => {
   const user = await User.findByIdAndDelete(id);
   return user;
 };
 
-
-
 const getMyProfile  = async (userId: string) => {
-  const result = await User.findById(userId).populate("candidateProfileId").lean();
+  const result = await User.findById(userId).lean();
   return result
 }
 
-const getMyCandidateProfile = async (userId: string) => {
-  const result = await User.findById(userId).populate("candidateProfileId").lean();
-  return result
-}
-
-const getAllEmployers = async (
-  query: Record<string, unknown>
-) => {
-
-  /* 1️⃣ Base query using QueryBuilder */
-  const employerQuery = new QueryBuilder(
-    User.find({ role: USER_ROLE.EMPLOYER, isDeleted: false }),
+const getAllUsers = async (query: Record<string, unknown>) => {
+  const userQuery = new QueryBuilder(
+    User.find({ role: USER_ROLE.USER }),
     query
   )
-    .search(['name', 'companyName', 'email', 'phone'])
+    .search(['name', 'email', 'phone'])
     .filter()
     .sort()
     .paginate()
     .fields();
 
-  const employers = await employerQuery.modelQuery;
+  const result = await userQuery.modelQuery;
+  const meta = await userQuery.countTotal();
 
-  /* 2️⃣ Count for pagination */
-  const meta = await employerQuery.countTotal();
-
-  /* 3️⃣ Enrich each employer */
-  const data = await Promise.all(
-    employers.map(async (employer: any) => {
-      /* Subscription */
-      const subscription = await MySubscription.findById(
-        employer.mySubscriptionsId
-      );
-
-      /* CV USED COUNT (from buyTime → forwardedAt) */
-      let usedCV = 0;
-      if (subscription) {
-        usedCV = await Application.countDocuments({
-          jobProviderOwnerId: employer._id,
-          forwardedAt: { $ne: null, $gte: subscription.buyTime },
-          isDeleted: false,
-        });
-      }
-
-      /* Unread Message */
-      const hasUnreadMessage = await Message.exists({
-        sender: employer._id, // adjust if chat schema differs
-        seen: false,
-        isDeleted: false,
-      });
-
-      /* CV LIMIT */
-      const CV_LIMIT: Record<string, number | null> = {
-        Bronze: 3,
-        Platinum: 10,
-        Diamond: null,
-      };
-
-      /* Correct renewal count (initial month + renewals) */
-      const renewalCount = (subscription?.renewalCount ?? 0) + 1;
-
-      /* Calculate total CV limit */
-      let limit: number | null = 0;
-
-      if (subscription) {
-        const monthlyLimit = CV_LIMIT[subscription.type];
-
-        if (monthlyLimit === null) {
-          limit = null; // Unlimited
-        } else {
-          limit = monthlyLimit * renewalCount;
-        }
-      }
-
-      
-      return {
-        _id: employer._id,
-        name: employer.name,
-        companyName: employer.companyName,
-        email: employer.email,
-        phone: employer.phone,
-        status: employer.status,
-
-        packageType: subscription?.type ?? null,
-        subscriptionStatus: subscription?.status ?? null,
-        renewalDate: subscription?.expireDate ?? null,
-
-        cvUsage:
-          limit === null
-            ? `${usedCV}/Unlimited`
-            : `${usedCV}/${limit}`,
-
-        hasUnreadMessage: Boolean(hasUnreadMessage),
-      };
-    })
-  );
-
-  return {
-    meta,
-    data,
-  };
+  return { meta, result };
 };
-
-const getAllCandidates = async (query: Record<string, any> = {}) => {
-  const {
-    searchTerm,
-    search,
-    location,
-    designation,
-    page = 1,
-    limit = 10,
-  } = query;
-
-  console.log("query", query);
-  // --------------------------
-  // Step 1: User-level filters
-  // --------------------------
-  const matchUser: any = {
-    role: USER_ROLE.CANDIDATE,
-    isDeleted: false,
-  };
-
-  // ✅ searchTerm → ONLY name
-  const nameSearch = searchTerm || search;
-  if (nameSearch) {
-    matchUser.name = { $regex: nameSearch, $options: 'i' };
-  }
-
-  // --------------------------
-  // Step 2: Profile-level filters
-  // --------------------------
-  const matchProfile: any = {};
-  if (location) {
-    matchProfile['candidateProfileId.location'] = { $regex: location, $options: 'i' };
-  }
-  if (designation) {
-    matchProfile['candidateProfileId.designation'] = { $regex: designation, $options: 'i' };
-  }
-
-
-  console.log("matchUser", matchUser);
-  console.log("matchProfile", matchProfile);
-  // --------------------------
-  // Step 3: Build aggregation pipeline
-  // --------------------------
-  const pipeline: any[] = [
-    { $match: matchUser },
-
-    {
-      $lookup: {
-        from: 'candidateprofiles',
-        localField: 'candidateProfileId',
-        foreignField: '_id',
-        as: 'candidateProfileId',
-      },
-    },
-
-    {
-      $unwind: {
-        path: '$candidateProfileId',
-        preserveNullAndEmptyArrays: true, // ✅ include users without profile
-      },
-    },
-  ];
-
-
-    if (Object.keys(matchProfile).length) {
-    pipeline.push({ $match: matchProfile });
-  }
-
-
-
-  // --------------------------
-  // Step 4: Sorting & Pagination
-  // --------------------------
-  pipeline.push(
-    { $sort: { createdAt: -1 } },
-    { $skip: (Number(page) - 1) * Number(limit) },
-    { $limit: Number(limit) },
-  );
-
-  // --------------------------
-  // Step 5: Execute query
-  // --------------------------
-  const result = await User.aggregate(pipeline);
-
-  // --------------------------
-  // Step 6: Count total documents (for meta)
-  // --------------------------
-  const countPipeline = [...pipeline.filter(stage => !('$skip' in stage) && !('$limit' in stage))];
-  const totalArr = await User.aggregate([...countPipeline, { $count: 'total' }]);
-  const total = totalArr[0]?.total || 0;
-
-  // --------------------------
-  // Step 7: Return response
-  // --------------------------
-  return {
-    meta: {
-      page: Number(page),
-      limit: Number(limit),
-      total,
-      totalPage: Math.ceil(total / Number(limit)),
-    },
-    result,
-  };
-};
-
-
-
-
 
 export const userService = {
   createUserToken,
-  createCandidateFromAdmin,
   otpVerifyAndCreateUser,
   updateUser,
-  updateUserCandidateProfile,
   updateUserStatus,
+  deleteUser,
   getMyProfile,
-  getMyCandidateProfile,
-  getAllCandidates,
-  getAllEmployers
+  getAllUsers,
 }

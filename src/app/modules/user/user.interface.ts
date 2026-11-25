@@ -1,36 +1,24 @@
-import { Model, ObjectId, Schema, Types } from 'mongoose';
-
+import { Model } from 'mongoose';
+import { UserRole } from './user.constants';
 
 export interface TUserCreate {
   name?: string;
   email: string;
   password: string;
-  profileImage: string;
-  role: string;
+  profileImage?: string;
+  role: UserRole;
   phone?: string;
-  
-  location?: string,
-  area? : string,
-  postalCode?: string,
-  skills?: string[],
-  bio?: string,
-  cv?: string,
-  status: string;
+  status: 'active' | 'blocked';
   isDeleted: boolean;
-  acceptTerms: boolean;
 }
 
 export interface TUser extends TUserCreate {
   _id: string;
 }
 
-export interface DeleteAccountPayload {
-  password: string;
-}
-
 export interface UserModel extends Model<TUser> {
   isUserExist(email: string): Promise<TUser>;
-  
+
   isUserActive(email: string): Promise<TUser>;
 
   IsUserExistById(id: string): Promise<TUser>;
@@ -40,4 +28,3 @@ export interface UserModel extends Model<TUser> {
     hashedPassword: string,
   ): Promise<boolean>;
 }
-
