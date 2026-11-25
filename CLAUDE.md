@@ -16,6 +16,7 @@ docker compose up -d # MongoDB 8 single-node replica set on host port 27018
 npm run dev          # ts-node-dev src/server.ts
 npm test             # jest; one file: npx jest tests/models/models.test.ts, one test: -t "name"
 npm run typecheck    # tsc for src and tests
+npm run seed         # idempotent sample data from the designs + owner Admin (src/app/DB/seed.ts)
 npm run build        # tsc -> dist/;  npm run start:prod runs dist/server.js
 npm run lint         # eslint
 ```

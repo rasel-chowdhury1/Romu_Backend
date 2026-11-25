@@ -17,6 +17,7 @@ Node.js, TypeScript, Express 4, MongoDB with Mongoose 8, Zod validation, JWT aut
 npm install
 cp .env.example .env   # then fill in the values
 docker compose up -d   # local MongoDB replica set (see below)
+npm run seed           # sample categories/practices from the designs + owner admin
 npm run dev            # API on http://<IP>:<PORT>, routes under /api/v1
 ```
 
@@ -43,7 +44,8 @@ On boot the server connects to MongoDB and creates a default admin from `ADMIN_E
 | `npm run dev` | Start in watch mode (`ts-node-dev`) |
 | `npm run build` | Compile to `dist/` |
 | `npm run start:prod` | Run `dist/server.js` |
+| `npm test` | Jest (in-memory MongoDB replica set; first run downloads mongod) |
+| `npm run typecheck` | `tsc` for `src` and `tests` |
+| `npm run seed` | Idempotent sample data: 4 categories, the meditations and breathing exercises from the designs, and the owner admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (8+ chars, optional `ADMIN_NAME`). Never overwrites existing documents |
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run prettier` | Format `src/` |
-
-There is no test suite yet.

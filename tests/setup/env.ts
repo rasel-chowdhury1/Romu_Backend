@@ -10,3 +10,5 @@ process.env.OTP_TOKEN_EXPIRE_TIME = '20m';
 process.env.OTP_EXPIRE_TIME = '10';
 process.env.BCRYPT_SALT_ROUNDS = '4';
 process.env.PROJECT_NAME = 'Romù';
+process.env.ADMIN_EMAIL = 'owner@romu.test';
+process.env.ADMIN_PASSWORD = 'owner-pass-123';
