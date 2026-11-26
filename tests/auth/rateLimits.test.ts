@@ -9,6 +9,8 @@ jest.mock('../../src/app/utils/eamilNotifiacation', () => ({
 
 import app from '../../src/app';
 import config from '../../src/app/config';
+import { createVerifiedUser, PASSWORD } from '../helpers/users';
+import { authServices } from '../../src/app/modules/auth/auth.service';
 
 // Limiters are skipped when NODE_ENV=test; switch it off for this file only.
 // Each test file gets fresh modules, so the in-memory counters start at 0.
@@ -63,5 +65,19 @@ describe('rate limits (per IP, 15 min)', () => {
     );
     expect(statuses.slice(0, 3)).not.toContain(429);
     expect(statuses[3]).toBe(429);
+  });
+
+  // Last: it exhausts the shared IP bucket.
+  it('global limit: anonymous requests are counted per IP (100), signed-in users get their own bucket', async () => {
+    const anonymous = await hammer(120, () => request(app).get('/api/v1/settings/privacy'));
+    expect(anonymous).toContain(429);
+
+    // Same IP, now with an access token: not affected by the exhausted IP bucket.
+    await createVerifiedUser('limits@example.com');
+    const { accessToken } = await authServices.login({ email: 'limits@example.com', password: PASSWORD });
+    const signedIn = await hammer(150, () =>
+      request(app).get('/api/v1/users/my-profile').set('Authorization', `Bearer ${accessToken}`),
+    );
+    expect(signedIn.every((s) => s === 200)).toBe(true);
   });
 });

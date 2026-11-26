@@ -12,12 +12,14 @@ interface SocialSignInInput extends TClientContext {
   // Apple shares the user's name only on the first sign-in, and only with
   // the app, so the app forwards it.
   name?: string;
+  // Raw nonce used for the Apple request (the token carries its SHA-256).
+  nonce?: string;
 }
 
 // Match by the provider account first, then by a provider-verified email
 // (linking), otherwise create a verified user.
-const socialSignIn = async ({ provider, idToken, name, ...context }: SocialSignInInput) => {
-  const identity = await socialVerify[provider](idToken);
+const socialSignIn = async ({ provider, idToken, name, nonce, ...context }: SocialSignInInput) => {
+  const identity = await socialVerify[provider](idToken, nonce);
   const email = identity.email?.toLowerCase().trim();
   const displayName = name?.trim() || identity.name?.trim();
   const account = {

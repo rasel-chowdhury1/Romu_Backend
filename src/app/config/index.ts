@@ -8,6 +8,17 @@ const list = (value?: string) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
+// TRUST_PROXY → Express `trust proxy`: "true"/"false", a hop count ("1"), or
+// addresses/subnets ("loopback, 10.0.0.0/8"). Unset = Express default (off).
+export const parseTrustProxy = (value?: string): boolean | number | string | undefined => {
+  const v = value?.trim();
+  if (!v) return undefined;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+};
+
 const aws = {
   accessKeyId: process.env.S3_BUCKET_ACCESS_KEY,
   secretAccessKey: process.env.S3_BUCKET_SECRET_ACCESS_KEY,
@@ -39,9 +50,14 @@ export default {
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,
   frontend_url: process.env.FRONTEND_URL,
+  trust_proxy: parseTrustProxy(process.env.TRUST_PROXY),
   // Accepted `aud` values for Apple / Google identity tokens
   apple_client_ids: list(process.env.APPLE_CLIENT_IDS),
   google_client_ids: list(process.env.GOOGLE_CLIENT_IDS),
+  // Apple sign-in must include a nonce when true
+  apple_require_nonce: process.env.APPLE_REQUIRE_NONCE === 'true',
+  // Premium gating (SPEC §10 "free vs premium" is open); off unless "true"
+  enforce_premium: process.env.ENFORCE_PREMIUM === 'true',
   monitor_username: process.env.MONITOR_USERNAME,
   monitor_password: process.env.MONITOR_PASSWORD,
 };

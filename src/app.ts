@@ -16,8 +16,14 @@ import { logErrorHandler, logHttpRequests } from './app/utils/logger';
 import path from 'path';
 import fs from 'fs';
 import { limiter } from './app/utils/limiter';
+import config from './app/config';
 
 const app: Application = express();
+
+// Behind a reverse proxy, req.ip (and so per-IP rate limits) needs this.
+if (config.trust_proxy !== undefined) {
+  app.set('trust proxy', config.trust_proxy);
+}
 
 /* ---------- Core middlewares ---------- */
 app.use(express.static('public'));

@@ -40,7 +40,7 @@ Shared pieces:
 - **Token purposes:** signup and password-reset tokens share the access secret and carry a `purpose` claim (`TOKEN_PURPOSE` in `utils/tokenManage.ts`). Every step checks it, and `auth()` rejects any token with a purpose. Keep this for any new OTP/token flow.
 - **Apple/Google:** `auth/socialAuth.verify.ts` verifies identity tokens (audiences from `APPLE_CLIENT_IDS` / `GOOGLE_CLIENT_IDS`); tests mock that module, never the network.
 - **Account deletion:** always `userService.deleteAccount` (one transaction, SCHEMA.md cascade). Add new user-owned collections to it. Scheduled jobs live in `src/app/jobs/` (node-cron, started by `server.ts`).
-- **Rate limits:** `utils/limiter.ts` (per IP, skipped when `NODE_ENV=test`). Put user input into email HTML only through `utils/escapeHtml.ts`.
+- **Rate limits:** `utils/limiter.ts`, skipped when `NODE_ENV=test`. The global limiter counts signed-in requests per user (600 / 15 min) and anonymous ones per IP (100); auth/OTP limiters are per IP. Set `TRUST_PROXY` behind a reverse proxy. Put user input into email HTML only through `utils/escapeHtml.ts`.
 - **Lists:** `builder/QueryBuilder.ts`: `new QueryBuilder(Model.find(), req.query).search(fields).filter().sort().paginate().fields()`, then `.modelQuery` and `.countTotal()` for `meta`.
 - **Models:** one folder per collection in SCHEMA.md (`x.model.ts` / `x.interface.ts` / `x.constants.ts`), each with an explicit `collection` name; enums live in constants. `User.password` (and `Admin.password`) is `select:false` and hashed in `pre('save')`, so set it on a document and `save()`, never via `updateOne`. Accounts are hard-deleted (no `isDeleted`). New models go in `tests/helpers/models.ts` so index tests cover them.
 - **Verification codes:** `otp.service` issues, verifies and consumes hashed 6-digit codes (`verification_codes`, 5 attempts, 20 s resend cooldown). Signup creates an unverified user; login needs `emailVerifiedAt`.
@@ -55,6 +55,5 @@ Shared pieces:
 
 ## Known issues
 - Admins still sign in as `User` documents with `role: 'admin'` through the app auth; the `Admin` model (seeded) and its sessions aren't wired up yet.
-- Rate limits are per IP: behind a reverse proxy, set Express `trust proxy` or everyone shares one bucket. The global limit (100 / 15 min) may be too low for real app traffic.
-- Apple sign-in doesn't check a `nonce` yet (needs the app to send one).
+- Apple nonce is optional until the app sends one; then set `APPLE_REQUIRE_NONCE=true`.
 - `mailSender.ts` hardcodes the GoDaddy SMTP host.
