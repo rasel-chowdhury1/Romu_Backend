@@ -476,6 +476,7 @@ Use this as the checklist when building each API module.
 The two PDFs disagree in a few places. Settle these with the designer or client before coding, because several change the schema.
 
 - [ ] **Monthly price**: app Profile and Subscription show €9.99/month; admin Settings and Earnings show €11.99. Which is correct? *(For now the backend's static plans use the admin values: €11.99 monthly, €59.99 yearly, 7-day trial. Client to confirm.)*
+- [x] **Breathing session lengths**: the admin breathing editor shows per-exercise 1/3/5/10 min toggles. *Decided: no per-exercise field; every breathing exercise offers the same lengths, 1, 3 and 5 min (one shared constant). The toggle will be removed from the design.*
 - [ ] **Breathing categories**: the app's breathing sheet groups exercises as Calm down / Focus / Sleep, but the admin breathing editor has no category field. Add `category_id` to `breathing_details`, or drop the grouping?
 - [ ] **Onboarding goals vs categories**: onboarding offers 6 goals (Anxiety, Panic, Racing thoughts, Anger/tension, Sleep, Breathwork); Library has 4 categories. How does a goal map to recommendations?
 - [ ] **Featured across types**: both meditation and breathing editors have a Featured toggle, but Home has one "Today's pick". Assumed: one featured practice across both types.

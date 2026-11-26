@@ -49,6 +49,19 @@ On boot the server connects to MongoDB, creates the owner Content Studio admin f
 
 Sign-in endpoints accept `device` (`platform`, `model`, `osVersion`, `appVersion`, `pushToken`, and the `deviceId` returned earlier), `rememberMe` (90-day instead of 30-day refresh token) and `timezone`. Access tokens last 15 minutes.
 
+### Content Studio in short
+
+The admin dashboard has its own accounts (`admins`), sessions and token secret; it never shares tokens with the app. Everything is under `/api/v1/admin` (contracts in [docs/API.md](docs/API.md#content-studio-admin)):
+
+| Area | Endpoints |
+|---|---|
+| Auth | `/admin/auth/login`, `/refresh`, `/logout` (refresh token in an httpOnly cookie), `/forgot-password`, `/reset-password` (emailed link to `STUDIO_URL`) |
+| Settings | `/admin/settings/profile`, `/password`, `/plans` (read-only) |
+| Content | `/admin/practices` (list, create/edit, publish, featured, bulk, audio/cover/icon uploads), `/admin/categories` (incl. move-and-delete) |
+| Users, legal | `/admin/users` (list, block), `/admin/legal/:type` |
+
+Every Studio write is recorded in `audit_logs`. Production needs `JWT_ADMIN_ACCESS_SECRET` (different from `JWT_ACCESS_SECRET`), `CORS_ORIGINS` (the Studio's origin) and `STUDIO_URL`.
+
 `GET /` serves a server monitoring page (CPU, error log, response times) behind HTTP Basic auth using `MONITOR_USERNAME` / `MONITOR_PASSWORD`.
 
 ## Media storage
@@ -122,6 +135,10 @@ docker run --env-file .env.production -p 5000:5000 romu-api
 - **Behind a proxy / load balancer:** set `TRUST_PROXY` (e.g. `1` for one ALB or nginx hop) so client IPs and per-IP rate limits are correct.
 - **Shutdown:** on `SIGTERM` (`docker stop`, ECS deployments) the server stops cron, lets in-flight requests finish (up to 10 s), closes MongoDB and exits.
 - **Scaling out:** scheduled jobs are protected by `job_locks` (above). Rate-limit counters are in memory per instance, so with N instances the effective limits are up to N times higher.
+- **Content Studio:** set `JWT_ADMIN_ACCESS_SECRET`, `CORS_ORIGINS=https://<studio domain>` (cookies need credentials, so `*` is never used) and `STUDIO_URL`. Serve the API over HTTPS: in production the admin refresh cookie is `Secure`. If the Studio is on a different site (not just a different subdomain) than the API, browsers treat the `SameSite=Lax` cookie as third-party and won't send it, so put both under the same registrable domain (e.g. `api.romu.app` and `studio.romu.app`).
+- **Memory:** geo-IP for "last sign-in from Vilnius" loads ~150 MB into RAM on the first admin login; set `GEOIP_ENABLED=false` on small instances. Its data is as current as the installed `geoip-lite` version (refreshing it needs a free MaxMind licence key; see the package's `updatedb` script).
+- **Audio:** the image includes Debian's `ffmpeg` (for `ffprobe`) and sets `FFPROBE_PATH`. Audio uploads go to a temp file in `os.tmpdir()` first, so give the container enough temporary disk for `AUDIO_MAX_UPLOAD_MB` × concurrent uploads.
+- **Phase 9a rollout:** run `npm run migrate:admins` once (it is idempotent) so admins stored as users move to `admins`.
 - **DNS:** don't set `DNS_SERVERS` in containers or VPCs; it overrides the OS resolver and breaks private DNS. It exists only for dev networks that can't resolve `mongodb+srv` SRV records.
 
 ## Scripts
