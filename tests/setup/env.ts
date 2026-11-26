@@ -22,3 +22,11 @@ process.env.APPLE_CLIENT_IDS = 'app.romu.ios';
 process.env.GOOGLE_CLIENT_IDS = 'romu-android.apps.googleusercontent.com';
 // Small limit so the oversized-audio test doesn't need a 200 MB file.
 process.env.AUDIO_MAX_UPLOAD_MB = '1';
+// Billing: fake store identities (store clients are mocked in billing tests).
+process.env.APPLE_BUNDLE_ID = 'app.romu.ios';
+process.env.APPLE_APP_APPLE_ID = '1234567890';
+process.env.APPLE_ENVIRONMENT = 'production';
+process.env.GOOGLE_PACKAGE_NAME = 'app.romu.android';
+process.env.GOOGLE_PUBSUB_AUDIENCE = 'https://api.romu.test/api/v1/webhooks/google';
+process.env.GOOGLE_PUBSUB_SERVICE_ACCOUNT = 'rtdn-push@romu-test.iam.gserviceaccount.com';
+process.env.STORE_FEE_RATE = '0.15';

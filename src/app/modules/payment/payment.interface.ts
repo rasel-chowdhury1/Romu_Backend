@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Plan, Store } from '../subscription/subscription.constants';
+import { Plan, Store, StoreEnvironment } from '../subscription/subscription.constants';
 import { PaymentType } from './payment.constants';
 
 export interface TPayment {
@@ -16,5 +16,6 @@ export interface TPayment {
   currency: string;
   country?: string;
   occurredAt: Date;
+  environment: StoreEnvironment;
   createdAt: Date;
 }

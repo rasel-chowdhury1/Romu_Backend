@@ -18,6 +18,9 @@ export interface TSubscription {
   startedAt: Date;
   cancelledAt: Date | null;
   environment: StoreEnvironment;
+  productId: string | null;
+  appAccountToken: string | null;
+  lastSyncedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

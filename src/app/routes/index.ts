@@ -10,6 +10,7 @@ import { favoriteRoutes } from "../modules/favorite/favorite.route";
 import { notificationPreferenceRoutes, profileRoutes } from "../modules/profile/profile.route";
 import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
 import { helpRoutes } from "../modules/help/help.route";
+import { billingRoutes } from "../modules/billing/billing.route";
 import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
 import { adminSettingsRoutes } from "../modules/adminSettings/adminSettings.route";
 import { adminUsersRoutes } from "../modules/adminUsers/adminUsers.route";
@@ -63,6 +64,10 @@ const moduleRoutes = [
   {
     path: "/app/devices",
     route: userDeviceRoutes
+  },
+  {
+    path: "/app/billing",
+    route: billingRoutes
   },
   {
     // /app/help, /app/legal/:type (public)

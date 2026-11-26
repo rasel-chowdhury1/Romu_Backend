@@ -78,6 +78,10 @@ const userSchema = new Schema<TUser, UserModel>(
     },
     blockedAt: { type: Date, default: null },
     lastActiveAt: { type: Date },
+    // UUID the app sets as Apple appAccountToken / Google
+    // obfuscatedExternalAccountId on purchase; links store purchases to the
+    // user. Created on first GET /app/billing/config.
+    appAccountToken: { type: String, lowercase: true, trim: true },
     socialAccounts: { type: [socialAccountSchema], default: [] },
     notificationPreferences: {
       type: notificationPreferencesSchema,
@@ -102,6 +106,10 @@ userSchema.index(
   },
 );
 userSchema.index({ createdAt: -1 });
+userSchema.index(
+  { appAccountToken: 1 },
+  { unique: true, partialFilterExpression: { appAccountToken: { $type: 'string' } } },
+);
 // Cleanup job for unverified users older than 48h.
 userSchema.index({ emailVerifiedAt: 1, createdAt: 1 });
 

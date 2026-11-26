@@ -36,7 +36,36 @@ const storage = {
   publicMediaBaseUrl: process.env.PUBLIC_MEDIA_BASE_URL,
 };
 
+// In-app purchases (docs/BILLING.md). A PEM key may arrive with literal
+// backslash-n sequences from an env file.
+const multiline = (value?: string) => value?.replace(/\\n/g, '\n');
+
+const billing = {
+  apple: {
+    bundleId: process.env.APPLE_BUNDLE_ID,
+    // Numeric App Store app id; required to verify production transactions
+    appAppleId: process.env.APPLE_APP_APPLE_ID ? Number(process.env.APPLE_APP_APPLE_ID) : undefined,
+    issuerId: process.env.APPLE_ISSUER_ID,
+    keyId: process.env.APPLE_KEY_ID,
+    privateKey: multiline(process.env.APPLE_PRIVATE_KEY),
+    // production (also accepts App Review's sandbox purchases) | sandbox
+    environment: (process.env.APPLE_ENVIRONMENT === 'sandbox' ? 'sandbox' : 'production') as 'sandbox' | 'production',
+  },
+  google: {
+    packageName: process.env.GOOGLE_PACKAGE_NAME,
+    serviceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
+    // Pub/Sub push: the audience set on the subscription, and the service
+    // account Pub/Sub signs its OIDC tokens as
+    pubsubAudience: process.env.GOOGLE_PUBSUB_AUDIENCE,
+    pubsubServiceAccount: process.env.GOOGLE_PUBSUB_SERVICE_ACCOUNT,
+  },
+  // Estimated store commission (Small Business Program rate); real payouts
+  // come from the stores' financial reports.
+  storeFeeRate: process.env.STORE_FEE_RATE ? Number(process.env.STORE_FEE_RATE) : 0.15,
+};
+
 export default {
+  billing,
   project_name: process.env.PROJECT_NAME || 'Romù',
   timezone: process.env.APP_TIMEZONE,
   NODE_ENV: process.env.NODE_ENV,

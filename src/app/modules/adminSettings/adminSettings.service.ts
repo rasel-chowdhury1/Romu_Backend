@@ -3,7 +3,7 @@ import AppError from '../../error/AppError';
 import { Admin } from '../admin/admin.model';
 import { toAdminJson } from '../adminAuth/adminAuth.service';
 import { adminSessionService } from '../adminSession/adminSession.service';
-import { SUBSCRIPTION_PLAN_CONFIG } from '../subscription/subscription.constants';
+import { subscriptionService } from '../subscription/subscription.service';
 
 const loadAdmin = async (adminId: string, withPassword = false) => {
   const query = Admin.findById(adminId);
@@ -62,25 +62,7 @@ const changePassword = async (
 };
 
 // Settings → Subscription plans (read-only; prices live in the stores).
-const getPlans = () => {
-  const { currency, trialDays, plans } = SUBSCRIPTION_PLAN_CONFIG;
-  const monthly = plans.find((p) => p.plan === 'monthly')!.price;
-
-  return {
-    currency,
-    trialDays,
-    editable: false,
-    plans: plans.map((p) =>
-      p.period === 'year'
-        ? {
-            ...p,
-            pricePerMonth: Math.round((p.price / 12) * 100) / 100,
-            savePercent: Math.round((1 - p.price / (monthly * 12)) * 100),
-          }
-        : p,
-    ),
-  };
-};
+const getPlans = () => ({ ...subscriptionService.planCatalog(), editable: false });
 
 export const adminSettingsService = {
   getProfile,

@@ -76,6 +76,7 @@ How each table in [SPEC.md](SPEC.md) maps to MongoDB/Mongoose. SPEC.md stays the
 | status | enum `active, blocked` | | `active` | |
 | blockedAt | Date | | `null` | |
 | lastActiveAt | Date | | | |
+| appAccountToken | String (UUID), lowercase | | | sent to the stores with every purchase (Apple `appAccountToken`, Google `obfuscatedExternalAccountId`); created by `GET /app/billing/config`. Unique (partial) |
 | socialAccounts | `[SocialAccount]` | | `[]` | see below |
 | notificationPreferences | NotificationPreferences | | defaults below | created at signup |
 | stats | UserStats | | defaults below | |
@@ -293,6 +294,9 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | startedAt | Date | ✓ | | |
 | cancelledAt | Date | | `null` | |
 | environment | enum `sandbox, production` | ✓ | | keep sandbox out of earnings |
+| productId | String | | `null` | store product (`romu_monthly` / `romu_yearly`) |
+| appAccountToken | String, lowercase | | `null` | the purchase's Apple `appAccountToken` / Google `obfuscatedExternalAccountId` |
+| lastSyncedAt | Date | | `null` | last re-read from the store |
 | createdAt / updatedAt | timestamps | | | |
 
 **Indexes:** `{ originalTransactionId: 1 }` unique; `{ userId: 1, status: 1 }` (SPEC §8).
@@ -317,6 +321,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | currency | String, 3, uppercase | ✓ | |
 | country | String, 2, uppercase | | |
 | occurredAt | Date | ✓ | |
+| environment | enum `sandbox, production` | ✓ | copied from the subscription; earnings use `production` only |
 | createdAt | timestamp (no updatedAt) | | append-only |
 
 **Indexes:** `{ storeTransactionId: 1 }` unique; `{ occurredAt: 1 }`; `{ store: 1, type: 1 }` (SPEC §8).
@@ -332,9 +337,11 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | payload | Mixed | ✓ | | decoded body |
 | processedAt | Date | | `null` | `null` = not processed yet |
 | error | String | | `null` | |
+| attempts | Number | | 0 | processing attempts; the retry job stops at 10 |
+| lastAttemptAt | Date | | `null` | |
 | createdAt | timestamp (no updatedAt) | | | |
 
-**Indexes:** `{ notificationId: 1 }` unique (idempotency).
+**Indexes:** `{ notificationId: 1 }` unique (idempotency); `{ processedAt: 1, createdAt: 1 }` (retry job).
 **Processing:** insert first (a duplicate means it was already received). Then ⚛ update `subscriptions` + insert `payments` + set `processedAt`.
 **On delete:** never deleted. No references.
 

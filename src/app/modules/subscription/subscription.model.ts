@@ -26,6 +26,12 @@ const subscriptionSchema = new Schema<TSubscription>(
     startedAt: { type: Date, required: true },
     cancelledAt: { type: Date, default: null },
     environment: { type: String, enum: STORE_ENVIRONMENTS, required: true },
+    // Store product (romu_monthly / romu_yearly)
+    productId: { type: String, default: null },
+    // The purchase's Apple appAccountToken / Google obfuscatedExternalAccountId
+    appAccountToken: { type: String, lowercase: true, default: null },
+    // Last time the state was re-read from the store
+    lastSyncedAt: { type: Date, default: null },
   },
   { collection: 'subscriptions', timestamps: true },
 );

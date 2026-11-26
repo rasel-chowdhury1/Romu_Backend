@@ -44,6 +44,7 @@ export interface TUserCreate {
   status?: UserStatus;
   blockedAt?: Date | null;
   lastActiveAt?: Date;
+  appAccountToken?: string;
   socialAccounts?: TSocialAccount[];
   notificationPreferences?: TNotificationPreferences;
   stats?: TUserStats;

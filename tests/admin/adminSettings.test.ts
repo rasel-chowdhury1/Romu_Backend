@@ -104,8 +104,16 @@ describe('GET /admin/settings/plans', () => {
       trialDays: 7,
       editable: false,
       plans: [
-        { plan: 'monthly', productId: 'romu_monthly', price: 11.99, period: 'month' },
-        { plan: 'yearly', productId: 'romu_yearly', price: 59.99, period: 'year', pricePerMonth: 5, savePercent: 58 },
+        {
+          plan: 'monthly', productId: 'romu_monthly', price: 11.99, period: 'month',
+          apple: { productId: 'romu_monthly' },
+          google: { productId: 'romu_monthly', basePlanId: 'monthly', freeTrialOfferId: 'free-trial-7d' },
+        },
+        {
+          plan: 'yearly', productId: 'romu_yearly', price: 59.99, period: 'year', pricePerMonth: 5, savePercent: 58,
+          apple: { productId: 'romu_yearly' },
+          google: { productId: 'romu_yearly', basePlanId: 'yearly', freeTrialOfferId: 'free-trial-7d' },
+        },
       ],
     });
   });

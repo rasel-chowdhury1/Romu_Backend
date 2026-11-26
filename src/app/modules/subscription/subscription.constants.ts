@@ -32,15 +32,47 @@ export type StoreEnvironment = (typeof STORE_ENVIRONMENTS)[number];
 // monthly price open (app shows €9.99, admin €11.99). Changing a price here
 // changes paywall text only: the real price lives in App Store Connect and
 // Google Play Console.
+//
+// Store products must match docs/BILLING.md: in App Store Connect one
+// subscription group with romu_monthly and romu_yearly; in Play Console two
+// subscriptions romu_monthly and romu_yearly, each with one base plan
+// (`monthly` / `yearly`) and a 7-day free-trial offer.
 export const SUBSCRIPTION_PLAN_CONFIG = {
   currency: 'EUR',
   trialDays: 7, // applies to both plans
   plans: [
-    { plan: 'monthly', productId: 'romu_monthly', price: 11.99, period: 'month' },
-    { plan: 'yearly', productId: 'romu_yearly', price: 59.99, period: 'year' },
+    {
+      plan: 'monthly',
+      productId: 'romu_monthly',
+      price: 11.99,
+      period: 'month',
+      apple: { productId: 'romu_monthly' },
+      google: { productId: 'romu_monthly', basePlanId: 'monthly', freeTrialOfferId: 'free-trial-7d' },
+    },
+    {
+      plan: 'yearly',
+      productId: 'romu_yearly',
+      price: 59.99,
+      period: 'year',
+      apple: { productId: 'romu_yearly' },
+      google: { productId: 'romu_yearly', basePlanId: 'yearly', freeTrialOfferId: 'free-trial-7d' },
+    },
   ],
 } as const satisfies {
   currency: string;
   trialDays: number;
-  plans: readonly { plan: Plan; productId: string; price: number; period: 'month' | 'year' }[];
+  plans: readonly {
+    plan: Plan;
+    productId: string;
+    price: number;
+    period: 'month' | 'year';
+    apple: { productId: string };
+    google: { productId: string; basePlanId: string; freeTrialOfferId: string };
+  }[];
 };
+
+// The plan a store product belongs to, or null for an unknown product.
+export const planForProduct = (store: Store, productId?: string | null): Plan | null =>
+  SUBSCRIPTION_PLAN_CONFIG.plans.find((p) => p[store].productId === productId)?.plan ?? null;
+
+export const SUBSCRIPTION_PLAN_FOR = (plan: Plan) => SUBSCRIPTION_PLAN_CONFIG.plans.find((p) => p.plan === plan)!;

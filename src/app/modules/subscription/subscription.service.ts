@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { Subscription } from './subscription.model';
-import { PREMIUM_STATUSES } from './subscription.constants';
+import { PREMIUM_STATUSES, SUBSCRIPTION_PLAN_CONFIG } from './subscription.constants';
 
 // SCHEMA.md: premium = a subscription in trial/active/cancelled/grace_period
 // whose current period hasn't ended.
@@ -36,7 +36,29 @@ const getActiveSummary = async (userId: Types.ObjectId | string) => {
     : null;
 };
 
+// Paywall / Settings plans with the per-store product ids. The yearly plan
+// also gets its monthly equivalent and saving ("€5.00 / month", "SAVE 58%").
+const planCatalog = () => {
+  const { currency, trialDays, plans } = SUBSCRIPTION_PLAN_CONFIG;
+  const monthly = plans.find((p) => p.plan === 'monthly')!.price;
+
+  return {
+    currency,
+    trialDays,
+    plans: plans.map((p) =>
+      p.period === 'year'
+        ? {
+            ...p,
+            pricePerMonth: Math.round((p.price / 12) * 100) / 100,
+            savePercent: Math.round((1 - p.price / (monthly * 12)) * 100),
+          }
+        : p,
+    ),
+  };
+};
+
 export const subscriptionService = {
+  planCatalog,
   isPremium,
   getActiveSummary,
 };

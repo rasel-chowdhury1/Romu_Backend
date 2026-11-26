@@ -7,5 +7,7 @@ export interface TStoreNotification {
   payload: Record<string, unknown>;
   processedAt: Date | null;
   error: string | null;
+  attempts: number;
+  lastAttemptAt: Date | null;
   createdAt: Date;
 }

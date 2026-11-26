@@ -1,6 +1,6 @@
 import { model, Schema } from 'mongoose';
 import { TPayment } from './payment.interface';
-import { PLANS, STORES } from '../subscription/subscription.constants';
+import { PLANS, STORE_ENVIRONMENTS, STORES } from '../subscription/subscription.constants';
 import { PAYMENT_TYPES } from './payment.constants';
 
 const integerCents = {
@@ -25,6 +25,8 @@ const paymentSchema = new Schema<TPayment>(
     currency: { type: String, required: true, uppercase: true, trim: true, minlength: 3, maxlength: 3 },
     country: { type: String, uppercase: true, trim: true, minlength: 2, maxlength: 2 },
     occurredAt: { type: Date, required: true },
+    // Copied from the subscription; sandbox rows never count as earnings
+    environment: { type: String, enum: STORE_ENVIRONMENTS, required: true, default: 'production' },
   },
   { collection: 'payments', timestamps: { createdAt: true, updatedAt: false } },
 );
