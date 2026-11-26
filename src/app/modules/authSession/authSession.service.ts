@@ -33,13 +33,12 @@ const refreshExpiry = (rememberMe: boolean) =>
     Date.now() + (rememberMe ? REMEMBER_ME_REFRESH_TOKEN_DAYS : REFRESH_TOKEN_DAYS) * DAY_MS,
   );
 
-const issueAccessToken = (user: Pick<TUser, '_id' | 'name' | 'email' | 'role'>, sessionId: Id) =>
+const issueAccessToken = (user: Pick<TUser, '_id' | 'name' | 'email'>, sessionId: Id) =>
   createToken({
     payload: {
       userId: user._id.toString(),
       name: user.name || '',
       email: user.email,
-      role: user.role,
       sid: sessionId.toString(),
     },
     access_secret: config.jwt_access_secret as string,
@@ -54,7 +53,7 @@ const touchUser = (userId: Id, timezone?: string) =>
 
 // Login, signup verify and social sign-in all end here.
 const createSession = async (
-  user: Pick<TUser, '_id' | 'name' | 'email' | 'role'>,
+  user: Pick<TUser, '_id' | 'name' | 'email'>,
   context: TClientContext = {},
 ): Promise<TSessionTokens> => {
   const device = context.device
@@ -173,7 +172,7 @@ const refreshSession = async (refreshToken: string, timezone?: string) => {
 // rotation as refresh: the previous refresh token counts as rotated out.
 const reissueSessionTokens = async (
   sessionId: Id,
-  user: Pick<TUser, '_id' | 'name' | 'email' | 'role'>,
+  user: Pick<TUser, '_id' | 'name' | 'email'>,
 ) => {
   const session = await AuthSession.findOne({ _id: sessionId, userId: user._id, revokedAt: null });
   if (!session) {

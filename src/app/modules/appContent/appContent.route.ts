@@ -2,12 +2,11 @@ import { Router } from 'express';
 import auth from '../../middleware/auth';
 import validateRequest from '../../middleware/validateRequest';
 import requirePremium from '../../middleware/requirePremium';
-import { USER_ROLE } from '../user/user.constants';
 import { appContentController } from './appContent.controller';
 import { appContentValidation } from './appContent.validation';
 
 // App screens (SPEC §9). Admins can call them too, to preview content.
-const appUser = auth(USER_ROLE.USER, USER_ROLE.ADMIN);
+const appUser = auth();
 
 export const appContentRoutes = Router();
 

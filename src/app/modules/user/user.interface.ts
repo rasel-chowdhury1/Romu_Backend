@@ -3,7 +3,6 @@ import {
   Language,
   OnboardingGoal,
   SocialProvider,
-  UserRole,
   UserStatus,
 } from './user.constants';
 
@@ -42,7 +41,6 @@ export interface TUserCreate {
   timezone?: string;
   country?: string;
   onboardingGoal?: OnboardingGoal;
-  role?: UserRole;
   status?: UserStatus;
   blockedAt?: Date | null;
   lastActiveAt?: Date;
@@ -53,7 +51,6 @@ export interface TUserCreate {
 
 export interface TUser extends TUserCreate {
   _id: Types.ObjectId;
-  role: UserRole;
   status: UserStatus;
   emailVerifiedAt: Date | null;
   language: Language;

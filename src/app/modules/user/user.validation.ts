@@ -52,15 +52,8 @@ const deleteAccountSchema = z.object({
   }),
 });
 
-const updateUserStatusSchema = z.object({
-  body: z.object({
-    status: z.enum(['active', 'blocked']),
-  }),
-});
-
 export const userValidation = {
   userValidationSchema,
-  updateUserStatusSchema,
   onboardingGoalSchema,
   deleteAccountSchema,
 };

@@ -41,20 +41,18 @@ describe('unverified-user cleanup job', () => {
     expect(await VerificationCode.countDocuments({ userId: stale._id })).toBe(0);
   });
 
-  it('keeps recent signups, verified users, admins and legacy documents', async () => {
+  it('keeps recent signups, verified users and legacy documents', async () => {
     await unverified('recent@example.com', 47);
     await unverified('verified@example.com', 100, { emailVerifiedAt: new Date() });
-    await unverified('admin@example.com', 100, { role: 'admin' });
     // Pre-migration document: no emailVerifiedAt field at all.
     await User.collection.insertOne({
       email: 'legacy@example.com',
-      role: 'user',
       status: 'active',
       createdAt: new Date(Date.now() - 1000 * HOUR),
     });
 
     await expect(cleanupUnverifiedUsers()).resolves.toEqual({ deleted: 0, failed: 0 });
-    expect(await User.countDocuments()).toBe(4);
+    expect(await User.countDocuments()).toBe(3);
   });
 
   it('skips a user who verified between the query and the delete', async () => {

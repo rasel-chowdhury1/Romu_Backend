@@ -1,9 +1,3 @@
-// `role` is transitional: admins move to the Admin model in the Admin phase.
-export const USER_ROLE = {
-  ADMIN: 'admin',
-  USER: 'user'
-} as const;
-
 export const USER_STATUS = {
   ACTIVE: 'active',
   BLOCKED: 'blocked',
@@ -40,9 +34,6 @@ export const TIME_OF_DAY_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 // 'YYYY-MM-DD'
 export const LOCAL_DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-export const Role = Object.values(USER_ROLE);
-
-export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE];
 export type UserStatus = (typeof USER_STATUS)[keyof typeof USER_STATUS];
 export type Language = (typeof LANGUAGES)[number];
 export type OnboardingGoal = (typeof ONBOARDING_GOALS)[number];

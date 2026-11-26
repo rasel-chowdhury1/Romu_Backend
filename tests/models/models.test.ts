@@ -236,7 +236,7 @@ describe('user defaults', () => {
     expect(user.emailVerifiedAt).toBeNull();
     expect(user.language).toBe('en');
     expect(user.timezone).toBe('UTC');
-    expect(user.role).toBe('user');
+    expect(user.toObject()).not.toHaveProperty('role');
   });
 
   it('hashes the password and never returns it in JSON', async () => {

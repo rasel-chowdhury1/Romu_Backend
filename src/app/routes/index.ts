@@ -12,6 +12,8 @@ import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
 import { helpRoutes } from "../modules/help/help.route";
 import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
 import { adminSettingsRoutes } from "../modules/adminSettings/adminSettings.route";
+import { adminUsersRoutes } from "../modules/adminUsers/adminUsers.route";
+import { adminLegalRoutes } from "../modules/setting/setting.admin.route";
 
 const router = Router();
 
@@ -74,6 +76,14 @@ const moduleRoutes = [
   {
     path: "/admin/settings",
     route: adminSettingsRoutes
+  },
+  {
+    path: "/admin/users",
+    route: adminUsersRoutes
+  },
+  {
+    path: "/admin/legal",
+    route: adminLegalRoutes
   },
 
 ];

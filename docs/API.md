@@ -14,7 +14,7 @@ Media URLs: image fields (`imageUrl`, `iconUrl`, `avatarUrl`) are ready-to-use U
 
 ## App content (`/app`)
 
-All `/app` endpoints need a signed-in user (admins may call them to preview). They only ever return practices that are **published and not deleted**; anything else behaves as if it doesn't exist (404 or absent from lists).
+All `/app` endpoints need a signed-in app user (admin tokens are rejected; the Studio previews through its own endpoints). They only ever return practices that are **published and not deleted**; anything else behaves as if it doesn't exist (404 or absent from lists).
 
 ### Practice card
 
@@ -120,11 +120,11 @@ For a meditation, the next practice in its category's list (newest first, wrappi
 
 ### Premium gating
 
-`GET /app/practices/:id` (the only response with audio) goes through `requirePremium`. It is **off** unless `ENFORCE_PREMIUM=true`, because which content is free is still open (SPEC §10). When on, users without a live subscription (status trial/active/cancelled/grace_period and `currentPeriodEnd` in the future) get 403; admins always pass.
+`GET /app/practices/:id` (the only response with audio) goes through `requirePremium`. It is **off** unless `ENFORCE_PREMIUM=true`, because which content is free is still open (SPEC §10). When on, users without a live subscription (status trial/active/cancelled/grace_period and `currentPeriodEnd` in the future) get 403.
 
 ## Sessions (`/app/sessions`)
 
-A session is one play of a practice. The app generates `clientSessionId` (a UUID) so retries and offline sync are safe: every call below is idempotent. App users only (not admins).
+A session is one play of a practice. The app generates `clientSessionId` (a UUID) so retries and offline sync are safe: every call below is idempotent.
 
 ### `POST /app/sessions/start`
 
@@ -274,7 +274,7 @@ Public (no sign-in), so they work on the sign-up screens too. Language: `?lang=e
 
 ### `GET /app/legal/privacy` and `GET /app/legal/terms`
 
-`{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. Content is edited by the admin (`PUT /settings` with `{ key, content, language }`). 404 until published.
+`{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. Content is edited in the Studio (`PUT /admin/legal/:type`). 404 until published. The English privacy policy from the design is published by `npm run seed`.
 
 # Content Studio (`/admin`)
 
@@ -339,6 +339,20 @@ All need an admin access token.
 ```
 
 Prices come from static config (`SUBSCRIPTION_PLAN_CONFIG`); the real prices are set in App Store Connect and Google Play Console. The monthly price is still open in SPEC §10.
+
+## Users (`/admin/users`)
+
+Moved from `/users/all` and `/users/update-status/:userId` (both now 404). The full Users page (plans, stats, filters, CSV) comes later.
+
+- `GET /admin/users?searchTerm=&page=&limit=&sort=`: app users (`QueryBuilder`; search over name and email), with `meta`.
+- `PATCH /admin/users/:id/status` `{ "status": "blocked" | "active" }` → `{ id, status, blockedAt }`. Blocking revokes all of the user's sessions at once (the app gets 401/403 on the next call); billing is unaffected. Writes an audit entry (`user_blocked` / `user_unblocked`) when the status actually changes. 404 for an unknown user.
+
+## Legal documents (`/admin/legal/:type`)
+
+`type` is `privacy` or `terms`. Moved from `PUT /settings` (now 404).
+
+- `GET /admin/legal/:type?lang=en|lt` → `{ type, language, content, updatedAt }` for exactly that language (`content: null` if not written yet; no fallback, unlike the app).
+- `PUT /admin/legal/:type` `{ "content": "…markdown…", "language": "lt" }` (`language` defaults to `en`) → same shape. Live immediately at `GET /app/legal/:type`.
 
 ## Rate limits
 

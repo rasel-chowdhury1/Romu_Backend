@@ -436,7 +436,7 @@ Current fields: `name, email, password, profileImage, role, phone, status, isDel
 | email | **Keep**, add `lowercase: true, trim: true` | `email` |
 | password | **Keep the name** (the pre-save hook and statics use it), change `required: true` → optional for Apple/Google-only accounts | `password` |
 | profileImage | **Rename** | `avatarUrl` |
-| role | **Keep for now, drop in the Admin phase.** All `users` are app users after that, and `role: 'admin'` docs migrate to `admins` | — |
+| role | **Dropped** (Phase 9a). All `users` are app users; `npm run migrate:admins` moved `role: 'admin'` docs to `admins` and unset `role` | — |
 | phone | **Drop**: not in SPEC | — |
 | status | **Keep**, add `blockedAt` | `status` |
 | isDeleted | **Drop**, along with the soft-delete `pre(find/findOne/aggregate)` hooks: SPEC requires a hard delete. Update `isUserActive` accordingly | — |

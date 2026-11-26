@@ -53,19 +53,6 @@ const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const updateUserStatus = catchAsync(async (req, res) => {
-
-  const result = await userService.updateUserStatus(req.params.userId, req.body.status);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'User status updated successfully',
-    data: result,
-  });
-
-});
-
 
 const getMyProfile = catchAsync(async (req, res) => {
    const { userId } = req.user;
@@ -104,26 +91,12 @@ const deleteMyAccount = catchAsync(async (req, res) => {
   });
 });
 
-const getAllUsers = catchAsync(async (req, res) => {
-  const { meta, result } = await userService.getAllUsers(req.query);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'Users fetched successfully',
-    meta,
-    data: result,
-  });
-})
-
 
 export const userController = {
   createUser,
   userCreateVarification,
   updateMyProfile,
-  updateUserStatus,
   getMyProfile,
   setOnboardingGoal,
   deleteMyAccount,
-  getAllUsers,
 };

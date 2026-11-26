@@ -3,12 +3,11 @@ import auth from '../../middleware/auth';
 import validateRequest from '../../middleware/validateRequest';
 import memoryUpload from '../../middleware/memoryUpload';
 import { limiter } from '../../utils/limiter';
-import { USER_ROLE } from '../user/user.constants';
 import { profileController } from './profile.controller';
 import { profileValidation } from './profile.validation';
 import { AVATAR_FIELD, AVATAR_MAX_UPLOAD_BYTES } from './profile.constants';
 
-const appUser = auth(USER_ROLE.USER);
+const appUser = auth();
 
 // Mounted at /app/profile
 export const profileRoutes = Router();

@@ -12,7 +12,14 @@ export const AUDIT_ACTION = {
   MOVED_CATEGORY: 'moved_category',
   FEATURED: 'featured',
   DELETED: 'deleted',
+  // Beyond the SPEC list: other field edits and the reverse of each toggle
+  EDITED: 'edited',
+  UNFEATURED: 'unfeatured',
+  RECOMMENDED: 'recommended',
+  UNRECOMMENDED: 'unrecommended',
+  ICON_REPLACED: 'icon_replaced',
   USER_BLOCKED: 'user_blocked',
+  USER_UNBLOCKED: 'user_unblocked',
   USER_DELETED: 'user_deleted',
 } as const;
 

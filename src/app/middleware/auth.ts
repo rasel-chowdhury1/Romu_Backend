@@ -7,7 +7,8 @@ import { User } from '../modules/user/user.model';
 import { USER_STATUS } from '../modules/user/user.constants';
 import { authSessionService } from '../modules/authSession/authSession.service';
 
-const auth = (...userRoles: string[]) => {
+// App users only (admins use adminAuth). Every app user has the same access.
+const auth = () => {
   return catchAsync(async (req, res, next) => {
     // 1️⃣ Missing Token → 401 Unauthorized
     const token = getTokenFromRequest(req);
@@ -23,13 +24,13 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.FORBIDDEN, 'Invalid or expired token');
     }
 
-    const { role, userId, purpose, sid, kind } = decodeData;
+    const { userId, purpose, sid, kind } = decodeData;
 
     // Signup / password-reset tokens share the access secret; they are not
     // login tokens. Admin tokens (kind 'admin') never pass app auth, even if
     // the two secrets were misconfigured to be equal. Every access token
     // belongs to a session.
-    if (purpose || kind || !userId || !role || !sid) {
+    if (purpose || kind || !userId || !sid) {
       throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid access token');
     }
 
@@ -49,14 +50,6 @@ const auth = (...userRoles: string[]) => {
     // Blocked users lose access immediately, not when their token expires.
     if (isUserExist.status === USER_STATUS.BLOCKED) {
       throw new AppError(httpStatus.FORBIDDEN, 'This account is blocked');
-    }
-
-    // 4️⃣ Role Not Authorized → 403 Forbidden
-    if (userRoles.length && !userRoles.includes(role)) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        'Access denied. Insufficient privileges'
-      );
     }
 
     // ✅ Authorized → Proceed

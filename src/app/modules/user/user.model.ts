@@ -15,7 +15,6 @@ import {
   ONBOARDING_GOALS,
   SOCIAL_PROVIDERS,
   TIME_OF_DAY_REGEX,
-  USER_ROLE,
   USER_STATUS,
 } from './user.constants';
 
@@ -72,12 +71,6 @@ const userSchema = new Schema<TUser, UserModel>(
     timezone: { type: String, default: 'UTC', maxlength: 64 },
     country: { type: String, uppercase: true, trim: true, minlength: 2, maxlength: 2 },
     onboardingGoal: { type: String, enum: ONBOARDING_GOALS },
-    // Transitional until the Admin phase.
-    role: {
-      type: String,
-      enum: Object.values(USER_ROLE),
-      default: USER_ROLE.USER,
-    },
     status: {
       type: String,
       enum: Object.values(USER_STATUS),

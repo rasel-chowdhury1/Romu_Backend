@@ -22,6 +22,12 @@ const getDocument = async (key: SettingKey, language: Language) => {
     return english ? { document: english, language: DEFAULT_LANGUAGE } : null;
 };
 
+// Exactly this language, no fallback (Studio editor).
+const getExactDocument = async (key: SettingKey, language: Language) =>
+    language === DEFAULT_LANGUAGE
+        ? getSettingsByKey({ key })
+        : Settings.findOne({ key, language }).sort({ updatedAt: -1 });
+
 // Create or update a document in one language
 const updateSettingsByKey = async (
     key: SettingKey,
@@ -43,5 +49,6 @@ const updateSettingsByKey = async (
 export const settingsService = {
     getSettingsByKey,
     getDocument,
+    getExactDocument,
     updateSettingsByKey
 };

@@ -4,7 +4,6 @@ import auth from '../../middleware/auth';
 import validateRequest from '../../middleware/validateRequest';
 import { authValidation } from './auth.validation';
 import { authSessionValidation } from '../authSession/authSession.validation';
-import { USER_ROLE } from '../user/user.constants';
 import { limiter } from '../../utils/limiter';
 
 export const authRoutes = Router();
@@ -32,7 +31,7 @@ authRoutes
 
   .post(
     '/logout',
-    auth(USER_ROLE.USER, USER_ROLE.ADMIN),
+    auth(),
     authControllers.logout,
   )
 

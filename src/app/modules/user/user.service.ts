@@ -5,7 +5,9 @@ import config from '../../config'
 import { otpServices } from '../otp/otp.service'
 import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
 import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
-import { USER_ROLE, USER_STATUS } from './user.constants'
+import { USER_STATUS, UserStatus } from './user.constants'
+import { auditLogService } from '../auditLog/auditLog.service'
+import { AUDIT_ACTION } from '../auditLog/auditLog.constants'
 import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
 import mongoose, { Types } from 'mongoose'
@@ -55,7 +57,6 @@ const createUserToken = async (
       name,
       email,
       password,
-      role: USER_ROLE.USER,
       status: USER_STATUS.ACTIVE,
       ...(language && { language }),
     })
@@ -180,34 +181,42 @@ const updateUser = async (id: string, payload: Record<string, unknown>) => {
   return user;
 };
 
-const updateUserStatus = async (id: string, status: 'active' | 'blocked') => {
-
-  if (!id) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
-  }
-
-  if(status !== 'active' && status !== 'blocked'){
-    throw new AppError(httpStatus.BAD_REQUEST, 'Status not found');
-  }
-
-  // ⚛ Blocking signs the user out everywhere; billing is untouched.
+// Admin Users modal: Block / unblock. ⚛ Blocking signs the user out
+// everywhere; billing is untouched. Audited as user_blocked/user_unblocked.
+const updateUserStatus = async (
+  id: string,
+  status: UserStatus,
+  adminId: string | null = null,
+) => {
   return mongoose.connection.transaction(async (session) => {
-    const user = await User.findByIdAndUpdate(
-      id,
-      { status, blockedAt: status === USER_STATUS.BLOCKED ? new Date() : null },
-      { new: true, session },
-    );
-
+    const user = await User.findById(id).session(session)
     if (!user) {
-      throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+      throw new AppError(httpStatus.NOT_FOUND, 'User not found')
     }
+    if (user.status === status) return user
+
+    const before = user.status
+    user.status = status
+    user.blockedAt = status === USER_STATUS.BLOCKED ? new Date() : null
+    await user.save({ session })
 
     if (status === USER_STATUS.BLOCKED) {
-      await authSessionService.revokeAllSessions(user._id, { session });
+      await authSessionService.revokeAllSessions(user._id, { session })
     }
 
-    return user;
-  });
+    await auditLogService.record(
+      adminId,
+      {
+        entityType: 'user',
+        entityId: user._id,
+        action: status === USER_STATUS.BLOCKED ? AUDIT_ACTION.USER_BLOCKED : AUDIT_ACTION.USER_UNBLOCKED,
+        changes: { status: { from: before, to: status } },
+      },
+      session,
+    )
+
+    return user
+  })
 }
 
 const setOnboardingGoal = async (userId: string, goal: OnboardingGoal) => {
@@ -271,7 +280,7 @@ const getMyProfile  = async (userId: string) => {
 
 const getAllUsers = async (query: Record<string, unknown>) => {
   const userQuery = new QueryBuilder(
-    User.find({ role: USER_ROLE.USER }),
+    User.find(),
     query
   )
     .search(['name', 'email'])

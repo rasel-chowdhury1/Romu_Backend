@@ -34,7 +34,7 @@ DATABASE_URL=mongodb://127.0.0.1:27018/romu?directConnection=true
 
 It listens on host port **27018** so it doesn't clash with a local `mongod` on 27017 (change it with `MONGO_PORT`). Data persists in the `mongo-data` volume; `docker compose down -v` wipes it.
 
-On boot the server connects to MongoDB, creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists, and starts the scheduled jobs (see below).
+On boot the server connects to MongoDB, creates the owner Content Studio admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if no admin exists, and starts the scheduled jobs (see below).
 
 ### App auth in short
 
@@ -120,6 +120,7 @@ docker run --env-file .env.production -p 5000:5000 romu-api
 | `npm run start:prod` | Run `dist/server.js` |
 | `npm test` | Jest (in-memory MongoDB replica set; first run downloads mongod) |
 | `npm run typecheck` | `tsc` for `src` and `tests` |
-| `npm run seed` | Idempotent sample data: 4 categories, the meditations and breathing exercises from the designs, and the owner admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (8+ chars, optional `ADMIN_NAME`). Never overwrites existing documents |
+| `npm run seed` | Idempotent sample data: 4 categories, the meditations and breathing exercises from the designs, the English privacy policy (design text), and the owner admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (8+ chars, optional `ADMIN_NAME`). Never overwrites existing documents |
+| `npm run migrate:admins` | One-off, idempotent: copies legacy `users` with `role: 'admin'` into `admins` as owners (same password), deletes those users with the account cascade and unsets `role` on every user. Run it once when deploying Phase 9a |
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run prettier` | Format `src/` |

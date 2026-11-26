@@ -4,13 +4,8 @@ import catchAsync from '../../utils/catchAsync';
 import sendResponse from '../../utils/sendResponse';
 import { resolveContentLanguage } from '../../utils/language';
 import { settingsService } from '../setting/settting.service';
-import { SettingKey } from '../setting/setting.model';
+import { LEGAL_KEYS, LegalType } from '../setting/setting.model';
 import { helpService } from './help.service';
-
-const LEGAL_KEYS: Record<string, SettingKey> = {
-  privacy: 'privacyPolicy',
-  terms: 'termsAndConditions',
-};
 
 // Public (also shown before sign-in). Language: ?lang, then Accept-Language,
 // then English; the response says which language was served.
@@ -26,7 +21,7 @@ const getHelp = catchAsync(async (req, res) => {
 
 const getLegal = catchAsync(async (req, res) => {
   const language = resolveContentLanguage(req.query.lang, req.headers['accept-language']);
-  const result = await settingsService.getDocument(LEGAL_KEYS[req.params.type], language);
+  const result = await settingsService.getDocument(LEGAL_KEYS[req.params.type as LegalType], language);
   if (!result) throw new AppError(httpStatus.NOT_FOUND, 'Document not published yet');
 
   sendResponse(res, {

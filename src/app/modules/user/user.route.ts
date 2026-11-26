@@ -4,7 +4,6 @@ import validateRequest from '../../middleware/validateRequest';
 import { verifyOtpValidations } from '../otp/otp.validation';
 import { userController } from './user.controller';
 import { userValidation } from './user.validation';
-import { USER_ROLE } from './user.constants';
 import { limiter } from '../../utils/limiter';
 
 export const userRoutes = Router();
@@ -27,39 +26,28 @@ userRoutes
   // JSON fields only; the avatar has its own endpoint (POST /app/profile/avatar).
   .patch(
     "/update-my-profile",
-    auth(USER_ROLE.USER, USER_ROLE.ADMIN),
+    auth(),
     userController.updateMyProfile
-  )
-
-  .patch(
-    "/update-status/:userId",
-    auth(USER_ROLE.ADMIN),
-    validateRequest(userValidation.updateUserStatusSchema),
-    userController.updateUserStatus
   )
 
   .get(
     '/my-profile',
-    auth(USER_ROLE.USER, USER_ROLE.ADMIN),
+    auth(),
     userController.getMyProfile,
   )
 
   .patch(
     '/me/onboarding',
-    auth(USER_ROLE.USER),
+    auth(),
     validateRequest(userValidation.onboardingGoalSchema),
     userController.setOnboardingGoal,
   )
 
   .delete(
     '/me',
-    auth(USER_ROLE.USER),
+    auth(),
     validateRequest(userValidation.deleteAccountSchema),
     userController.deleteMyAccount,
   )
 
-  .get(
-    "/all",
-    auth(USER_ROLE.ADMIN),
-    userController.getAllUsers
-  )
+// Admin endpoints (users list, block/unblock) moved to /admin/users.

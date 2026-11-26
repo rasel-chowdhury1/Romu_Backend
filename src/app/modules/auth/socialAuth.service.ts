@@ -1,7 +1,7 @@
 import httpStatus from 'http-status';
 import AppError from '../../error/AppError';
 import { User } from '../user/user.model';
-import { Language, SocialProvider, USER_ROLE, USER_STATUS } from '../user/user.constants';
+import { Language, SocialProvider, USER_STATUS } from '../user/user.constants';
 import { authSessionService } from '../authSession/authSession.service';
 import { TClientContext } from '../authSession/authSession.interface';
 import { socialVerify } from './socialAuth.verify';
@@ -74,7 +74,6 @@ const socialSignIn = async ({ provider, idToken, name, nonce, language, ...conte
     user = await User.create({
       email,
       name: displayName ?? '',
-      role: USER_ROLE.USER,
       emailVerifiedAt: new Date(),
       socialAccounts: [account],
       ...(language && { language }),

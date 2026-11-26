@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import auth from '../../middleware/auth';
 import validateRequest from '../../middleware/validateRequest';
-import { USER_ROLE } from '../user/user.constants';
 import { userDeviceController } from './userDevice.controller';
 import { userDeviceValidation } from './userDevice.validation';
 
@@ -10,7 +9,7 @@ export const userDeviceRoutes = Router();
 
 userDeviceRoutes.patch(
   '/:deviceId',
-  auth(USER_ROLE.USER),
+  auth(),
   validateRequest(userDeviceValidation.updateDeviceSchema),
   userDeviceController.updateDevice,
 );

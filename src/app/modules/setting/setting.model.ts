@@ -3,6 +3,14 @@ import { LANGUAGES } from "../user/user.constants";
 
 export type SettingKey = "privacyPolicy" | "cookiesPolicy" | "termsAndConditions";
 
+// URL type → setting key, for /app/legal/:type and /admin/legal/:type.
+export const LEGAL_TYPES = ["privacy", "terms"] as const;
+export type LegalType = (typeof LEGAL_TYPES)[number];
+export const LEGAL_KEYS: Record<LegalType, SettingKey> = {
+  privacy: "privacyPolicy",
+  terms: "termsAndConditions",
+};
+
 // Legal documents edited by the admin (SPEC §6 legal_documents, kept here).
 export interface ISettings extends Document {
   content: string;
