@@ -34,9 +34,18 @@ const createUserLimiter = createLimiter(10, 'Too many user creation attempts. Pl
 
 const resendOtpLimiter = createLimiter(3, 'Too many OTP requests. Please try again after 15 minutes.');
 
+// Code checks (signup verify, password-reset OTP match). Each code is also
+// locked after 5 wrong attempts in the database.
+const verifyOtpLimiter = createLimiter(10, 'Too many verification attempts. Please try again after 15 minutes.');
+
+// Forgot password sends an OTP email
+const forgotPasswordLimiter = createLimiter(5, 'Too many password reset requests. Please try again after 15 minutes.');
+
 export const limiter = {
   rootlimiter,
   loginLimiter,
   createUserLimiter,
   resendOtpLimiter,
+  verifyOtpLimiter,
+  forgotPasswordLimiter,
 }

@@ -38,12 +38,14 @@ authRoutes
 
   .post(
     '/forgot-password-otpByEmail',
+    limiter.forgotPasswordLimiter,
     validateRequest(authValidation.forgetPasswordValidationSchemaByEmail),
     authControllers.forgotPassword,
   )
 
   .post(
     '/forgot-password-otpByNumber',
+    limiter.forgotPasswordLimiter,
     validateRequest(authValidation.forgetPasswordValidationSchemaByNumber),
     authControllers.forgotPassword,
   )
@@ -57,6 +59,7 @@ authRoutes
 
   .patch(
     '/forgot-password-otp-match',
+    limiter.verifyOtpLimiter,
     validateRequest(authValidation.otpMatchValidationSchema),
     authControllers.forgotPasswordOtpMatch,
   )
