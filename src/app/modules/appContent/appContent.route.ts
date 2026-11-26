@@ -14,6 +14,8 @@ export const appContentRoutes = Router();
 appContentRoutes
   .get('/home', appUser, appContentController.getHome)
 
+  .get('/profile', auth(USER_ROLE.USER), appContentController.getProfile)
+
   .get('/library', appUser, appContentController.getLibrary)
 
   .get(

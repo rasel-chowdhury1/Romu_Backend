@@ -5,6 +5,8 @@ import { otpRoutes } from "../modules/otp/otp.routes";
 import { settingsRoutes } from "../modules/setting/setting.route";
 import { ContactRoutes } from "../modules/contactUs/contactUs.route";
 import { appContentRoutes } from "../modules/appContent/appContent.route";
+import { practiceSessionRoutes } from "../modules/practiceSession/practiceSession.route";
+import { favoriteRoutes } from "../modules/favorite/favorite.route";
 
 const router = Router();
 
@@ -32,6 +34,14 @@ const moduleRoutes = [
   {
     path: "/app",
     route: appContentRoutes
+  },
+  {
+    path: "/app/sessions",
+    route: practiceSessionRoutes
+  },
+  {
+    path: "/app/favorites",
+    route: favoriteRoutes
   }
 
 ];

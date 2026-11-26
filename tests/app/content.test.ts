@@ -70,9 +70,14 @@ beforeAll(async () => {
 
   const user = await createVerifiedUser('natasha@example.com');
   userId = user._id;
+  // An 8-day streak that is still alive (last practised today, UTC user).
   await User.updateOne(
     { _id: userId },
-    { name: 'Natasha Kazlauskaitė', 'stats.currentStreak': 8 },
+    {
+      name: 'Natasha Kazlauskaitė',
+      'stats.currentStreak': 8,
+      'stats.lastPracticeDate': new Date().toISOString().slice(0, 10),
+    },
   );
   token = (await authServices.login({ email: 'natasha@example.com', password: PASSWORD })).accessToken;
 

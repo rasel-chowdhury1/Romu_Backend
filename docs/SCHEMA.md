@@ -267,7 +267,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 
 **Validation:** a `pre('validate')` hook requires `localDate` and `completedAt` when `status = completed`. `patternSnapshot` is required for breathing sessions, but the session document doesn't store the practice type, so the session-start service enforces it (and sets it from the practice).
 **Indexes:** `{ clientSessionId: 1 }` unique; `{ userId: 1, localDate: 1 }` for streaks and the week row (SPEC §8). Streak and week-row queries filter `status: 'completed'`.
-**Completion:** ⚛ set `status: completed`, `completedAt`, `localDate` (from `completedAt` in `users.timezone`) and update `users.stats` (streak, totals) in the same transaction (SPEC §3).
+**Completion:** ⚛ set `status: completed`, `completedAt`, `localDate` (from `completedAt` in `users.timezone`) and update `users.stats` in the same transaction (SPEC §3): `currentStreak`/`lastPracticeDate` are recomputed from all distinct completed `localDate`s (late offline syncs land correctly), `bestStreak` = max(previous, current, longest run), `totalSessions`/`totalSeconds` incremented. Reads return `currentStreak` 0 if `lastPracticeDate` is before yesterday in the user's timezone. Sessions still `started` after 24 h are marked `abandoned` by an hourly job; they can still be completed.
 **On delete:** removed with the user. Practices can't be hard-deleted (RESTRICT).
 
 ---

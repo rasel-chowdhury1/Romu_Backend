@@ -20,6 +20,8 @@ import {
   toPracticeDetail,
 } from '../practice/practice.serializer';
 import { DurationFilter } from './appContent.constants';
+import { effectiveCurrentStreak } from '../practiceSession/streak';
+import { subscriptionService } from '../subscription/subscription.service';
 
 const PUBLISHED_MEDITATIONS = { ...PUBLISHED_FILTER, type: PRACTICE_TYPE.MEDITATION };
 // Newest first; _id breaks ties between practices published in the same ms.
@@ -61,9 +63,9 @@ const visibleCategories = async () => {
 };
 
 // Home: greeting, streak, Today's pick, "How are you feeling?", Recommended.
-const getHome = async (userId: string) => {
+const getHome = async (userId: string, now = new Date()) => {
   const [user, featured, recommended, categories, categoryMap] = await Promise.all([
-    User.findById(userId).select('name stats').lean(),
+    User.findById(userId).select('name stats timezone').lean(),
     Practice.findOne({ ...PUBLISHED_FILTER, isFeatured: true }).lean<PracticeDoc>(),
     findPractices({ isRecommended: true }).sort(NEWEST_FIRST).limit(HOME_RECOMMENDED_LIMIT),
     visibleCategories(),
@@ -74,7 +76,8 @@ const getHome = async (userId: string) => {
 
   return {
     firstName: user.name?.trim().split(/\s+/)[0] || null,
-    stats: { currentStreak: user.stats?.currentStreak ?? 0 },
+    // A streak whose last day is before yesterday is shown as 0.
+    stats: { currentStreak: effectiveCurrentStreak(user.stats, user.timezone, now) },
     todaysPick: featured ? toPracticeCard(featured, categoryMap) : null,
     categories,
     recommended: toCards(recommended, categoryMap),
@@ -204,8 +207,31 @@ const getUpNext = async (id: string) => {
     : { reason: null, practice: null };
 };
 
+// Profile screen: identity, stats (with the streak read rule) and plan.
+const getProfile = async (userId: string, now = new Date()) => {
+  const user = await User.findById(userId)
+    .select('name email avatarUrl createdAt stats timezone')
+    .lean();
+  if (!user) throw notFound('User');
+
+  return {
+    name: user.name ?? '',
+    email: user.email,
+    avatarUrl: user.avatarUrl || null,
+    memberSince: user.createdAt,
+    stats: {
+      currentStreak: effectiveCurrentStreak(user.stats, user.timezone, now),
+      bestStreak: user.stats?.bestStreak ?? 0,
+      totalSessions: user.stats?.totalSessions ?? 0,
+      totalMinutes: Math.round((user.stats?.totalSeconds ?? 0) / 60),
+    },
+    subscription: await subscriptionService.getActiveSummary(userId),
+  };
+};
+
 export const appContentService = {
   getHome,
+  getProfile,
   getLibrary,
   getPopular,
   getCategoryPractices,

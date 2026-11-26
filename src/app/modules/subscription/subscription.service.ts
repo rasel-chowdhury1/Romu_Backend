@@ -13,6 +13,30 @@ const isPremium = async (userId: Types.ObjectId | string) =>
     }),
   );
 
+// Profile / Subscription screens. null until billing writes subscriptions.
+const getActiveSummary = async (userId: Types.ObjectId | string) => {
+  const sub = await Subscription.findOne({
+    userId,
+    status: { $in: PREMIUM_STATUSES },
+    currentPeriodEnd: { $gt: new Date() },
+  })
+    .sort({ currentPeriodEnd: -1 })
+    .lean();
+
+  return sub
+    ? {
+        plan: sub.plan,
+        store: sub.store,
+        status: sub.status,
+        autoRenew: sub.autoRenew,
+        trialEndsAt: sub.trialEndsAt,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        startedAt: sub.startedAt,
+      }
+    : null;
+};
+
 export const subscriptionService = {
   isPremium,
+  getActiveSummary,
 };

@@ -17,6 +17,11 @@ const getHome = catchAsync(async (req, res) => {
   sendResponse(res, ok('Home fetched successfully', result));
 });
 
+const getProfile = catchAsync(async (req, res) => {
+  const result = await appContentService.getProfile(req.user.userId);
+  sendResponse(res, ok('Profile fetched successfully', result));
+});
+
 const getLibrary = catchAsync(async (req, res) => {
   const result = await appContentService.getLibrary();
   sendResponse(res, ok('Library fetched successfully', result));
@@ -53,6 +58,7 @@ const getUpNext = catchAsync(async (req, res) => {
 
 export const appContentController = {
   getHome,
+  getProfile,
   getLibrary,
   getPopular,
   getCategoryPractices,
