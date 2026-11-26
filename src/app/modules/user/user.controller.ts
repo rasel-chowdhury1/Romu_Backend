@@ -81,13 +81,14 @@ const setOnboardingGoal = catchAsync(async (req, res) => {
 
 // Requires { confirm: "DELETE" } (checked by Zod).
 const deleteMyAccount = catchAsync(async (req, res) => {
-  await userService.deleteAccount(req.user.userId);
+  // `warning` is set when a store subscription is still renewing.
+  const result = await userService.deleteOwnAccount(req.user.userId);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
     message: 'Account deleted',
-    data: null,
+    data: result,
   });
 });
 

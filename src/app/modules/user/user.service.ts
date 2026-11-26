@@ -7,6 +7,7 @@ import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
 import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
 import { USER_STATUS, UserStatus } from './user.constants'
 import { logger } from '../../utils/logger'
+import { subscriptionService } from '../subscription/subscription.service'
 import { auditLogService } from '../auditLog/auditLog.service'
 import { AUDIT_ACTION } from '../auditLog/auditLog.constants'
 import { TUserCreate } from './user.interface'
@@ -274,6 +275,24 @@ const deleteAccount = async (
   return deleted
 }
 
+const STORE_NAMES = { apple: 'the App Store', google: 'Google Play' } as const
+
+// DELETE /users/me. Deleting the account doesn't touch the store
+// subscription (we can't cancel it): if one is still renewing, say so, as
+// the design's delete sheet does.
+const deleteOwnAccount = async (userId: string) => {
+  const live = await subscriptionService.getActiveSummary(userId)
+  await deleteAccount(userId)
+
+  if (!live?.autoRenew) return { subscription: null, warning: null }
+  return {
+    subscription: { store: live.store, plan: live.plan, renewsAt: live.renewsAt, manageUrl: live.manageUrl },
+    warning:
+      `Your subscription is billed by ${live.store === 'apple' ? 'Apple' : 'Google'}. Deleting the account ` +
+      `does not cancel it: cancel it in ${STORE_NAMES[live.store]} to stop future charges.`,
+  }
+}
+
 const getMyProfile  = async (userId: string) => {
   const result = await User.findById(userId).lean();
   return result && { ...result, avatarUrl: toPublicMediaUrl(result.avatarUrl) }
@@ -303,6 +322,7 @@ export const userService = {
   updateUserStatus,
   setOnboardingGoal,
   deleteAccount,
+  deleteOwnAccount,
   getMyProfile,
   getAllUsers,
 }

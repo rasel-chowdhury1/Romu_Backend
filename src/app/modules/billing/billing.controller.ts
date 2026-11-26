@@ -13,6 +13,38 @@ const getConfig = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+// 202 while a Google purchase is still pending payment.
+const verify = catchAsync(async (req: Request, res: Response) => {
+  const result = await billingService.verifyPurchase(req.user.userId, req.body);
+  sendResponse(res, {
+    statusCode: result.pending ? httpStatus.ACCEPTED : httpStatus.OK,
+    success: true,
+    message: result.pending ? 'Purchase pending' : 'Purchase verified',
+    data: result,
+  });
+});
+
+const restore = catchAsync(async (req: Request, res: Response) => {
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Purchases restored',
+    data: await billingService.restore(req.user.userId, req.body),
+  });
+});
+
+const getSubscription = catchAsync(async (req: Request, res: Response) => {
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'Subscription',
+    data: await billingService.getSubscription(req.user.userId),
+  });
+});
+
 export const billingController = {
   getConfig,
+  verify,
+  restore,
+  getSubscription,
 };
