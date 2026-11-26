@@ -14,6 +14,7 @@ import { Admin } from '../../src/app/modules/admin/admin.model';
 import { AdminSession } from '../../src/app/modules/adminSession/adminSession.model';
 import { AdminPasswordReset } from '../../src/app/modules/adminPasswordReset/adminPasswordReset.model';
 import { AuditLog } from '../../src/app/modules/auditLog/auditLog.model';
+import { JobLock } from '../../src/app/modules/jobLock/jobLock.model';
 
 // Every collection in docs/SCHEMA.md.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +34,7 @@ export const ALL_MODELS: Model<any>[] = [
   AdminSession,
   AdminPasswordReset,
   AuditLog,
+  JobLock,
 ];
 
 export const syncAllIndexes = () => Promise.all(ALL_MODELS.map((m) => m.syncIndexes()));

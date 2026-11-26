@@ -1,0 +1,16 @@
+# Keep secrets, build output and local data out of the image context.
+.env
+.env.*
+!.env.example
+.git
+node_modules
+dist
+logs
+*.log
+public
+coverage
+tests
+docs
+.vscode
+.idea
+.claude

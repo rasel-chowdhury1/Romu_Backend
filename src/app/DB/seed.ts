@@ -8,13 +8,21 @@ import { ADMIN_ROLE } from '../modules/admin/admin.constants';
 import { Category } from '../modules/category/category.model';
 import { Practice } from '../modules/practice/practice.model';
 import { PRACTICE_STATUS, PRACTICE_TYPE } from '../modules/practice/practice.constants';
-import { SEED_BREATHING, SEED_CATEGORIES, SEED_MEDITATIONS } from './seedData';
+import Settings from '../modules/setting/setting.model';
+import { settingsService } from '../modules/setting/settting.service';
+import {
+  SEED_BREATHING,
+  SEED_CATEGORIES,
+  SEED_MEDITATIONS,
+  SEED_PRIVACY_POLICY_EN,
+} from './seedData';
 
 export interface SeedSummary {
   categories: number;
   meditations: number;
   breathing: number;
   admin: boolean;
+  privacyPolicy: boolean;
 }
 
 const seedCategories = async () => {
@@ -115,13 +123,21 @@ const seedOwnerAdmin = async () => {
   return true;
 };
 
+// Published English privacy policy; never replaces one an admin saved.
+const seedPrivacyPolicy = async () => {
+  if (await settingsService.getSettingsByKey({ key: 'privacyPolicy' })) return false;
+  await settingsService.updateSettingsByKey('privacyPolicy', SEED_PRIVACY_POLICY_EN, 'en');
+  return true;
+};
+
 export const seedDatabase = async (): Promise<SeedSummary> => {
   const { created: categories, idBySlug } = await seedCategories();
   const meditations = await seedMeditations(idBySlug);
   const breathing = await seedBreathing();
+  const privacyPolicy = await seedPrivacyPolicy();
   const admin = await seedOwnerAdmin();
 
-  return { categories, meditations, breathing, admin };
+  return { categories, meditations, breathing, admin, privacyPolicy };
 };
 
 if (require.main === module) {
@@ -129,12 +145,13 @@ if (require.main === module) {
     try {
       await mongoose.connect(config.database_url as string);
       await Promise.all(
-        [Category, Practice, Admin].map((model) => model.syncIndexes()),
+        [Category, Practice, Admin, Settings].map((model) => model.syncIndexes()),
       );
       const summary = await seedDatabase();
       console.log(
         `Seed complete. Created: ${summary.categories} categories, ` +
           `${summary.meditations} meditations, ${summary.breathing} breathing exercises, ` +
+          `privacy policy ${summary.privacyPolicy ? 'published' : 'already present'}, ` +
           `owner admin ${summary.admin ? 'created' : 'already present'}.`,
       );
       await mongoose.disconnect();

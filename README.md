@@ -34,7 +34,7 @@ DATABASE_URL=mongodb://127.0.0.1:27018/romu?directConnection=true
 
 It listens on host port **27018** so it doesn't clash with a local `mongod` on 27017 (change it with `MONGO_PORT`). Data persists in the `mongo-data` volume; `docker compose down -v` wipes it.
 
-On boot the server connects to MongoDB, creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists, and starts the scheduled jobs (hourly cleanup of email signups not verified within 48 h).
+On boot the server connects to MongoDB, creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists, and starts the scheduled jobs (see below).
 
 ### App auth in short
 
@@ -81,6 +81,35 @@ Bucket policy: keep Block Public Access on for everything except this policy, wh
 ```
 
 With CloudFront in front, use Origin Access Control instead of a public policy and restrict the distribution to `public/*`. The API's own IAM user/role needs `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::romu-media/*`.
+
+## Scheduled jobs
+
+`src/app/jobs` (node-cron, started by `server.ts`):
+
+| Job | Schedule | What it does |
+|---|---|---|
+| `unverified-user-cleanup` | hourly at :15 | deletes email signups not verified within 48 h (full account cascade) |
+| `abandoned-sessions` | hourly at :45 | marks practice sessions still `started` after 24 h as `abandoned` |
+
+**Several instances are safe.** Every instance schedules every job, but each tick first claims a lock in the `job_locks` collection: a document whose `_id` is `<job>:<scheduled minute>` (e.g. `abandoned-sessions:2026-11-26T10:45:00.000Z`). The `_id` is unique, so exactly one instance's insert succeeds and runs the job; the others get a duplicate-key error and skip that tick. Locks are not released after the run, so an instance whose clock is a few seconds late can't run the same tick again; a TTL index on `expiresAt` deletes them after 6 hours. Instances need clocks within a minute of each other (NTP; standard on EC2/ECS and any VPS).
+
+## Deployment
+
+The API ships as a Docker image (`Dockerfile`: Node 22, multi-stage, runs as the non-root `node` user, `node dist/server.js` as PID 1). It is configured only through environment variables, so the same image runs on a VPS (Docker / compose) or AWS (EC2, ECS/Fargate).
+
+```bash
+docker build -t romu-api .
+docker run --env-file .env.production -p 5000:5000 romu-api
+```
+
+- **MongoDB** must be a replica set (transactions): MongoDB Atlas, or your own replica set. `DATABASE_URL` points at it.
+- **Storage:** `STORAGE_DRIVER=s3` in production (the local driver doesn't protect `private/` audio, and container disks are ephemeral).
+- **Logs:** the image sets `LOG_TO_FILE=false`, so everything goes to stdout for `docker logs` / CloudWatch. Set it to `true` only with a mounted volume.
+- **Health check:** `GET /health` (no auth, not rate-limited) returns `200 {"status":"ok"}` while MongoDB is connected, `503` otherwise. The image's `HEALTHCHECK` and a load balancer target group can both use it.
+- **Behind a proxy / load balancer:** set `TRUST_PROXY` (e.g. `1` for one ALB or nginx hop) so client IPs and per-IP rate limits are correct.
+- **Shutdown:** on `SIGTERM` (`docker stop`, ECS deployments) the server stops cron, lets in-flight requests finish (up to 10 s), closes MongoDB and exits.
+- **Scaling out:** scheduled jobs are protected by `job_locks` (above). Rate-limit counters are in memory per instance, so with N instances the effective limits are up to N times higher.
+- **DNS:** don't set `DNS_SERVERS` in containers or VPCs; it overrides the OS resolver and breaks private DNS. It exists only for dev networks that can't resolve `mongodb+srv` SRV records.
 
 ## Scripts
 

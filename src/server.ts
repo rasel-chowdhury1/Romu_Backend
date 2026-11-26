@@ -1,88 +1,82 @@
-const dns = require("dns");
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-
-import {  createServer, Server } from 'http';
+import dns from 'dns';
+import { createServer, Server } from 'http';
 import mongoose from 'mongoose';
 import app from './app';
-import colors from 'colors'; // Ensure correct import
 import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
 import { logger } from './app/utils/logger';
-import { startScheduledJobs } from './app/jobs';
-import 'dotenv/config';
+import { startScheduledJobs, stopScheduledJobs } from './app/jobs';
 
+// Optional override for networks whose resolver can't do SRV lookups
+// (mongodb+srv). Leave unset in containers/VPCs so private DNS keeps working.
+if (config.dns_servers.length) {
+  dns.setServers(config.dns_servers);
+}
 
-let server: Server;
+// How long in-flight requests get to finish on SIGTERM before we exit anyway.
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+let server: Server | undefined;
+let shuttingDown = false;
 
 async function main() {
   try {
-
     const dbStartTime = Date.now();
-    const loadingFrames = ["🌍", "🌎", "🌏"]; // Loader animation frames
-    let frameIndex = 0;
-
-    // Start the connecting animation
-    const loader = setInterval(() => {
-      process.stdout.write(
-        `\rMongoDB connecting ${loadingFrames[frameIndex]} Please wait 😢`,
-      );
-      frameIndex = (frameIndex + 1) % loadingFrames.length;
-    }, 300); // Update frame every 300ms
-
-
-    // Connect to MongoDB with a timeout
     await mongoose.connect(config.database_url as string, {
-      connectTimeoutMS: 10000, // 10 seconds timeout
+      connectTimeoutMS: 10000,
     });
+    logger.info(`MongoDB connected in ${Date.now() - dbStartTime}ms`);
 
-
-    // Stop the connecting animation
-    clearInterval(loader);
-    logger.info(
-      `\r✅ Mongodb connected successfully in ${Date.now() - dbStartTime}ms`,
+    // Owner admin from ADMIN_EMAIL / ADMIN_PASSWORD (skipped when unset)
+    createDefaultAdmin().catch((err) =>
+      logger.error(`Default admin setup failed: ${(err as Error).message}`),
     );
 
-    //create a defult admin
-    createDefaultAdmin()
+    // Scheduled jobs; job_locks make them safe with several instances
+    startScheduledJobs();
 
-    // Scheduled jobs (unverified-user cleanup)
-    startScheduledJobs()
-
-
-    // Start HTTP server
     server = createServer(app);
-
     server.listen(Number(config.port), () => {
-      console.log(
-        colors.green(`---> ${config.project_name} server is listening on  : http://${config.ip}:${config.port}`).bold,
-      );
+      logger.info(`${config.project_name} server listening on http://${config.ip ?? '0.0.0.0'}:${config.port}`);
     });
   } catch (err) {
-    console.error('Error starting the server:', err);
-    console.log(err);
+    logger.error(`Error starting the server: ${(err as Error).message}`);
+    process.exit(1);
   }
 }
 
-main();
+// SIGTERM (docker stop, ECS task replacement) / SIGINT: stop taking work,
+// let in-flight requests finish, then close MongoDB.
+const shutdown = async (signal: string, exitCode = 0) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info(`${signal} received: shutting down`);
 
-// Graceful shutdown for unhandled rejections
+  const force = setTimeout(() => process.exit(exitCode || 1), SHUTDOWN_TIMEOUT_MS);
+  force.unref();
+
+  try {
+    stopScheduledJobs();
+    if (server) {
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+    }
+    await mongoose.disconnect();
+  } finally {
+    process.exit(exitCode);
+  }
+};
+
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
+
 process.on('unhandledRejection', (err) => {
-  console.error(`Unhandled rejection detected: ${err}`);
-  if (server) {
-    server.close(() => {
-      process.exit(1);
-    });
-  }
-  process.exit(1); // Ensure process exits
+  logger.error(`Unhandled rejection: ${err instanceof Error ? err.stack : String(err)}`);
+  void shutdown('unhandledRejection', 1);
 });
 
-// Graceful shutdown for uncaught exceptions
 process.on('uncaughtException', (err) => {
-  console.error(`Uncaught exception detected: ${err}`);
-  if (server) {
-    server.close(() => {
-      process.exit(1);
-    });
-  }
+  logger.error(`Uncaught exception: ${err.stack ?? err.message}`);
+  void shutdown('uncaughtException', 1);
 });
+
+main();

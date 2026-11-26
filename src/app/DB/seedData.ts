@@ -101,3 +101,30 @@ export const SEED_BREATHING: SeedBreathing[] = [
     status: 'draft',
   },
 ];
+
+// Published English privacy policy, from the app's Privacy & terms screen
+// (design p.37). Markdown. Seeded only when no English privacy document exists.
+export const SEED_PRIVACY_POLICY_EN = `# Privacy policy
+
+_Last updated 14 March 2026_
+
+## What we collect
+
+Your name and email when you create an account, and which sessions you play so streaks and history work. That is all — no location, no contacts, no device fingerprinting.
+
+## What we never do
+
+We do not sell your data, track you across other apps, or share what you listen to with advertisers. Romù has no third-party ad SDKs.
+
+## Where it is stored
+
+Account data sits on servers inside the EU. Audio is streamed from a CDN; your listening history stays with your account and is never attached to an ad profile.
+
+## Your rights
+
+You can see, export or erase everything from Profile → Delete account. Deletion is immediate and permanent, and we keep only what tax law requires us to keep about payments.
+
+## Questions
+
+Write to privacy@romu.app and a person will answer within one working day.
+`;

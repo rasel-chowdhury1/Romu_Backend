@@ -22,7 +22,7 @@ How each table in [SPEC.md](SPEC.md) maps to MongoDB/Mongoose. SPEC.md stays the
 
 - **Collection names:** each model sets `collection` explicitly to the SPEC table name (`practice_sessions`, not Mongoose's default `practicesessions`).
 - **Transactions:** SPEC asks for several multi-document writes to be atomic (marked ⚛ below). MongoDB only runs transactions on a replica set, so local dev uses the single-node replica set from `docker-compose.yml` (see README). Atlas already is one. Don't add non-transactional fallbacks.
-- **Scheduled jobs:** cleanups a TTL index can't express run as scheduled jobs started from `src/server.ts` (`node-cron`, re-added when the first job is built).
+- **Scheduled jobs:** cleanups a TTL index can't express run as scheduled jobs started from `src/server.ts` (`node-cron`). Each tick is claimed in `job_locks` first, so with several instances it runs once.
 - **Media fields** (`avatarUrl`, `imageUrl`, `iconUrl`, `meditation.audioUrl`) keep their SPEC names but store **storage object keys** (`public/avatars/<uuid>.jpg`, `private/audio/<uuid>.m4a`), never URLs; serializers build public or signed URLs (see README "Media storage"). Values written before the storage layer (paths like `/uploads/...`) are passed through unchanged.
 - **Subscription plans** are static config in code (`src/app/config/plans.ts`), not a collection.
 
@@ -399,6 +399,25 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 
 **Indexes:** `{ entityType: 1, createdAt: -1 }` for Overview "Recently updated" (SPEC §8).
 **On delete:** never deleted.
+
+---
+
+## 6. Infrastructure
+
+### JobLock — `job_locks`
+
+Not in SPEC: makes scheduled jobs safe with more than one API instance.
+
+| Field | Type | Req | Notes |
+| --- | --- | --- | --- |
+| _id | String | ✓ | `<job>:<scheduled minute ISO>`, e.g. `abandoned-sessions:2026-11-26T10:45:00.000Z` |
+| job | String | ✓ | job name |
+| owner | String | ✓ | `hostname:pid` of the instance that ran it |
+| lockedAt | Date | ✓ | |
+| expiresAt | Date | ✓ | lockedAt + 6 h |
+
+**Indexes:** `_id` (unique, built in); TTL `{ expiresAt: 1 }, expireAfterSeconds: 0`.
+**Rule:** an instance runs a tick only if its insert succeeds; a duplicate key means another instance has it. Locks are never released early.
 
 ---
 

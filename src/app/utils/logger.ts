@@ -1,36 +1,39 @@
-
-
-
-
 import { createLogger, format, transports } from "winston";
 import DailyRotateFile from "winston-daily-rotate-file";
 import path from "path";
+import fs from "fs";
 import { Request, Response, NextFunction } from "express";
+import type Transport from "winston-transport";
 
 import {
   blue,
   green,
-  greenBright,
   magenta,
   red,
   yellow,
   yellowBright,
 } from "colorette";
-
-
-// Define log file paths
-const LOGS_DIR = path.join(process.cwd(), 'logs');
-const ERROR_LOG_PATH = path.join(LOGS_DIR, 'app.log');  // For error logs in JSONL format
-const RESPONSE_LOG_PATH = path.join(LOGS_DIR, 'ResponseTime.log');  // For response time logs in JSONL format
-
-// Ensure the log directory exists
-import fs from 'fs';
-if (!fs.existsSync(LOGS_DIR)) {
-  fs.mkdirSync(LOGS_DIR, { recursive: true });
-}
+import config from "../config";
 
 // Tests run the app in-process; keep their output and logs/ clean.
 const silent = process.env.NODE_ENV === 'test';
+
+// LOG_TO_FILE=false (containers): log to stdout only and never touch the
+// filesystem; the platform collects stdout.
+const toFile = config.log_to_file && !silent;
+
+const LOGS_DIR = path.join(process.cwd(), 'logs');
+const ERROR_LOG_PATH = path.join(LOGS_DIR, 'app.log');  // error lines, JSONL
+const RESPONSE_LOG_PATH = path.join(LOGS_DIR, 'ResponseTime.log');  // response times, JSONL
+
+if (toFile && !fs.existsSync(LOGS_DIR)) {
+  fs.mkdirSync(LOGS_DIR, { recursive: true });
+}
+
+const consoleTransport = () =>
+  new transports.Console({ format: format.combine(format.colorize(), format.simple()) });
+
+const fileOr = (fileTransport: () => Transport) => (toFile ? [fileTransport()] : [consoleTransport()]);
 
 export const logger = createLogger({
   silent,
@@ -42,18 +45,20 @@ export const logger = createLogger({
     format.json(),
   ),
   transports: [
-    new DailyRotateFile({
-      filename: path.join("logs", "error-%DATE%.log"),
-      datePattern: "YYYY-MM-DD",
-      level: "error",
-    }),
-    new DailyRotateFile({
-      filename: path.join("logs", "combined-%DATE%.log"),
-      datePattern: "YYYY-MM-DD",
-    }),
-    new transports.Console({
-      format: format.combine(format.colorize(), format.simple()),
-    }),
+    ...(toFile
+      ? [
+          new DailyRotateFile({
+            filename: path.join("logs", "error-%DATE%.log"),
+            datePattern: "YYYY-MM-DD",
+            level: "error",
+          }),
+          new DailyRotateFile({
+            filename: path.join("logs", "combined-%DATE%.log"),
+            datePattern: "YYYY-MM-DD",
+          }),
+        ]
+      : []),
+    consoleTransport(),
   ],
 });
 
@@ -68,13 +73,14 @@ export const errorLineLogger = createLogger({
     format.timestamp({ format: () => new Date().toISOString() }),
     jsonlFormat
   ),
-  transports: [
-    new transports.File({
-      filename: ERROR_LOG_PATH,
-      level: "error",
-      format: format.combine(format.timestamp({ format: () => new Date().toISOString() }), jsonlFormat),
-    }),
-  ],
+  transports: fileOr(
+    () =>
+      new transports.File({
+        filename: ERROR_LOG_PATH,
+        level: "error",
+        format: format.combine(format.timestamp({ format: () => new Date().toISOString() }), jsonlFormat),
+      }),
+  ),
 });
 
 // Response time logger - for logging response time in JSONL format in `ResponseTime.log`
@@ -85,13 +91,14 @@ export const responseLineLogger = createLogger({
     format.timestamp({ format: () => new Date().toISOString() }),
     jsonlFormat
   ),
-  transports: [
-    new transports.File({
-      filename: RESPONSE_LOG_PATH,
-      level: "info",
-      format: format.combine(format.timestamp({ format: () => new Date().toISOString() }), jsonlFormat),
-    }),
-  ],
+  transports: fileOr(
+    () =>
+      new transports.File({
+        filename: RESPONSE_LOG_PATH,
+        level: "info",
+        format: format.combine(format.timestamp({ format: () => new Date().toISOString() }), jsonlFormat),
+      }),
+  ),
 });
 
 

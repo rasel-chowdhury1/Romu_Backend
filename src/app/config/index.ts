@@ -68,6 +68,10 @@ export default {
   apple_require_nonce: process.env.APPLE_REQUIRE_NONCE === 'true',
   // Premium gating (SPEC §10 "free vs premium" is open); off unless "true"
   enforce_premium: process.env.ENFORCE_PREMIUM === 'true',
+  // Comma-separated resolvers; unset = the OS resolver
+  dns_servers: list(process.env.DNS_SERVERS),
+  // false in containers: log to stdout only
+  log_to_file: process.env.LOG_TO_FILE !== 'false',
   monitor_username: process.env.MONITOR_USERNAME,
   monitor_password: process.env.MONITOR_PASSWORD,
 };

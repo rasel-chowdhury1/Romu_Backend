@@ -40,7 +40,7 @@ describe('indexes (syncIndexes)', () => {
     expect(names).toEqual(
       [
         'admin_password_resets', 'admin_sessions', 'admins', 'audit_logs', 'auth_sessions',
-        'categories', 'favorites', 'payments', 'practice_sessions', 'practices',
+        'categories', 'favorites', 'job_locks', 'payments', 'practice_sessions', 'practices',
         'store_notifications', 'subscriptions', 'user_devices', 'users', 'verification_codes',
       ].sort(),
     );

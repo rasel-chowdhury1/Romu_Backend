@@ -17,6 +17,7 @@ import path from 'path';
 import fs from 'fs';
 import { limiter } from './app/utils/limiter';
 import config from './app/config';
+import mongoose from 'mongoose';
 
 const app: Application = express();
 
@@ -24,6 +25,13 @@ const app: Application = express();
 if (config.trust_proxy !== undefined) {
   app.set('trust proxy', config.trust_proxy);
 }
+
+/* Load balancer / container health check: before the rate limiter, no auth,
+   no details */
+app.get('/health', (_req: Request, res: Response) => {
+  const dbUp = mongoose.connection.readyState === 1;
+  res.status(dbUp ? 200 : 503).json({ status: dbUp ? 'ok' : 'unavailable' });
+});
 
 /* ---------- Core middlewares ---------- */
 app.use(express.static('public'));
