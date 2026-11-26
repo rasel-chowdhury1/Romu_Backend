@@ -41,7 +41,11 @@ const verifyOtpLimiter = createLimiter(10, 'Too many verification attempts. Plea
 // Forgot password sends an OTP email
 const forgotPasswordLimiter = createLimiter(5, 'Too many password reset requests. Please try again after 15 minutes.');
 
+// Public contact form emails the admin
+const contactLimiter = createLimiter(5, 'Too many messages. Please try again after 15 minutes.');
+
 export const limiter = {
+  contactLimiter,
   rootlimiter,
   loginLimiter,
   createUserLimiter,

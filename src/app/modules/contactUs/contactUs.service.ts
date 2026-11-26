@@ -2,6 +2,7 @@ import httpStatus from "http-status";
 import AppError from "../../error/AppError";
 import { sendEmail } from "../../utils/mailSender";
 import config from "../../config";
+import { escapeHtml, singleLine } from "../../utils/escapeHtml";
 
 interface ContactUsPayload {
   name: string;
@@ -23,21 +24,23 @@ const contactUs = async (payload: ContactUsPayload) => {
   }
 
   try {
+    // Everything from the form is escaped: the admin's mail client renders
+    // this HTML, so raw input could inject links, images or markup.
     const html = `
       <div style="font-family: Arial, sans-serif; line-height: 1.6;">
         <h3>📩 New Contact Form Submission</h3>
 
-        <p><strong>Name:</strong> ${name}</p>
+        <p><strong>Name:</strong> ${escapeHtml(name)}</p>
         ${
           companyName
-            ? `<p><strong>Company Name:</strong> ${companyName}</p>`
+            ? `<p><strong>Company Name:</strong> ${escapeHtml(companyName)}</p>`
             : ""
         }
-        <p><strong>Email:</strong> ${email}</p>
-        <p><strong>Phone:</strong> ${phone}</p>
+        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+        <p><strong>Phone:</strong> ${escapeHtml(phone)}</p>
 
         <p><strong>Message:</strong></p>
-        <p>${message}</p>
+        <p style="white-space: pre-wrap;">${escapeHtml(message)}</p>
 
         <hr />
         <small>This message was received from your website contact form.</small>
@@ -48,7 +51,7 @@ const contactUs = async (payload: ContactUsPayload) => {
     // Send email to admin
     await sendEmail(
       config.contact_email as string,
-      `New Contact Message from ${name}`,
+      `New Contact Message from ${singleLine(name).slice(0, 100)}`,
       html
     );
 
