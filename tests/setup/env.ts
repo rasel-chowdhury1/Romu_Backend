@@ -8,6 +8,10 @@ process.env.STORAGE_DRIVER = 'local';
 process.env.UPLOAD_DIR = require('path').join(require('os').tmpdir(), 'romu-test-uploads');
 process.env.JWT_ACCESS_SECRET = 'test-access-secret';
 process.env.JWT_ACCESS_EXPIRES_IN = '15m';
+process.env.JWT_ADMIN_ACCESS_SECRET = 'test-admin-access-secret';
+process.env.STUDIO_URL = 'https://studio.romu.test';
+// geoip-lite loads ~150 MB; tests mock utils/geoip where they need a city.
+process.env.GEOIP_ENABLED = 'false';
 process.env.OTP_TOKEN_EXPIRE_TIME = '20m';
 process.env.OTP_EXPIRE_TIME = '10';
 process.env.BCRYPT_SALT_ROUNDS = '4';

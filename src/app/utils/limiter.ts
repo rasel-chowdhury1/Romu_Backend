@@ -33,25 +33,38 @@ const createLimiter = (max: number, message: string) =>
     handler: tooMany(message),
   });
 
-// The user id from a valid access token, or null. Signature check only (no
-// DB): enough to pick a rate-limit bucket; auth() still checks the session.
+// The bucket for a valid app or admin access token (`user:<id>` /
+// `admin:<id>`), or null. Signature check only (no DB): enough to pick a
+// rate-limit bucket; auth() / adminAuth() still check the session.
 const userIdCache = new WeakMap<Request, string | null>();
+const decodeWith = (token: string, secret?: string) => {
+  if (!secret) return null;
+  try {
+    return verifyToken({ token, access_secret: secret });
+  } catch {
+    return null;
+  }
+};
 const requesterUserId = (req: Request): string | null => {
   if (userIdCache.has(req)) return userIdCache.get(req)!;
 
-  let userId: string | null = null;
+  let bucket: string | null = null;
+  let token: string | null = null;
   try {
-    const decoded = verifyToken({
-      token: getTokenFromRequest(req),
-      access_secret: config.jwt_access_secret as string,
-    });
-    if (!decoded.purpose && decoded.userId && decoded.sid) userId = String(decoded.userId);
+    token = getTokenFromRequest(req);
   } catch {
-    // No or invalid token: anonymous
+    // No token: anonymous
   }
 
-  userIdCache.set(req, userId);
-  return userId;
+  if (token) {
+    const app = decodeWith(token, config.jwt_access_secret);
+    const admin = app ? null : decodeWith(token, config.jwt_admin_access_secret);
+    if (app && !app.purpose && !app.kind && app.userId && app.sid) bucket = `user:${app.userId}`;
+    else if (admin && admin.kind === 'admin' && admin.adminId && admin.sid) bucket = `admin:${admin.adminId}`;
+  }
+
+  userIdCache.set(req, bucket);
+  return bucket;
 };
 
 // Applied to all requests: signed-in users get their own bucket (so users
@@ -60,8 +73,8 @@ const rootlimiter = rateLimit({
   windowMs: WINDOW_MS,
   limit: (req) => (requesterUserId(req) ? ROOT_LIMIT_PER_USER : ROOT_LIMIT_PER_IP),
   keyGenerator: (req) => {
-    const userId = requesterUserId(req);
-    return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip ?? '')}`;
+    const bucket = requesterUserId(req);
+    return bucket ?? `ip:${ipKeyGenerator(req.ip ?? '')}`;
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -83,6 +96,10 @@ const verifyOtpLimiter = createLimiter(10, 'Too many verification attempts. Plea
 // Forgot password sends an OTP email
 const forgotPasswordLimiter = createLimiter(5, 'Too many password reset requests. Please try again after 15 minutes.');
 
+// Content Studio session refresh (cookie); generous, the Studio refreshes
+// every ~15 minutes per open tab.
+const adminRefreshLimiter = createLimiter(60, 'Too many session refreshes. Please try again later.');
+
 // Public contact form emails the admin
 const contactLimiter = createLimiter(5, 'Too many messages. Please try again after 15 minutes.');
 
@@ -94,4 +111,5 @@ export const limiter = {
   resendOtpLimiter,
   verifyOtpLimiter,
   forgotPasswordLimiter,
+  adminRefreshLimiter,
 }

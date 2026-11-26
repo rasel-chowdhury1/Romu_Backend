@@ -49,6 +49,16 @@ export default {
   jwt_access_secret: process.env.JWT_ACCESS_SECRET,
   // Defaults to 15m; refresh tokens are opaque and stored in auth_sessions.
   jwt_access_expires_in: process.env.JWT_ACCESS_EXPIRES_IN,
+  // Content Studio (admin) tokens: their own secret, never the app one
+  jwt_admin_access_secret: process.env.JWT_ADMIN_ACCESS_SECRET,
+  admin_session_hours: Number(process.env.ADMIN_SESSION_HOURS) || 12,
+  admin_keep_signed_in_days: Number(process.env.ADMIN_KEEP_SIGNED_IN_DAYS) || 30,
+  // Browser origins allowed to call the API with cookies (the Content Studio)
+  cors_origins: list(process.env.CORS_ORIGINS),
+  // Content Studio base URL, for password-reset links
+  studio_url: process.env.STUDIO_URL,
+  // Offline geo-IP for the admin "last sign-in from <city>" (~150 MB RAM once loaded)
+  geoip_enabled: process.env.GEOIP_ENABLED !== 'false',
   admin_email: process.env.ADMIN_EMAIL,
   admin_password: process.env.ADMIN_PASSWORD,
   nodemailer_host_email: process.env.NODEMAILER_HOST_EMAIL,

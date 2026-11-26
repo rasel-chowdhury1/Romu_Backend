@@ -49,43 +49,23 @@ app.use(cookieParser());
 
 
 
-// app.use(
-//   cors({
-//     origin: true,
-//     credentials: true,
-//     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']
-//   }),
-// );
-
-
-const allowedOrigins = [
-  "*",
-];
-
-// Environment check
-const isProduction = process.env.NODE_ENV === "production";
-
+// Browsers: only CORS_ORIGINS (the Content Studio) may call the API, with
+// credentials for the admin refresh cookie. Requests without an Origin
+// header (the mobile app, curl, server-to-server) aren't subject to CORS.
+// Outside production with CORS_ORIGINS unset, any origin is allowed.
 app.use(
   cors({
-    origin: function (origin, callback) {
-      if (!origin) return callback(null, true); // Postman, mobile app ইত্যাদির জন্য
-      if (isProduction) {
-        // প্রোডাকশন মোডে শুধু allowedOrigins থেকে অনুমোদন
-        if (allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error("Not allowed by CORS"));
-        }
-      } else {
-        // ডেভেলপমেন্টে সব ডোমেইন থেকে access
-        callback(null, true);
-      }
+    origin: (origin, callback) => {
+      const allowed = config.cors_origins;
+      const allowAnyOrigin = !allowed.length && config.NODE_ENV !== 'production';
+      if (!origin || allowAnyOrigin || allowed.includes(origin)) return callback(null, true);
+      // No CORS headers: the browser blocks the response.
+      return callback(null, false);
     },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-  })
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  }),
 );
-
 
 app.use(logHttpRequests);
 

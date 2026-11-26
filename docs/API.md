@@ -276,6 +276,39 @@ Public (no sign-in), so they work on the sign-up screens too. Language: `?lang=e
 
 `{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. Content is edited by the admin (`PUT /settings` with `{ key, content, language }`). 404 until published.
 
+# Content Studio (`/admin`)
+
+Admin endpoints for the Content Studio web dashboard. Admins are `Admin` documents, separate from app users: app tokens never pass admin routes and admin tokens never pass app routes (401).
+
+## Admin auth (`/admin/auth`)
+
+The **access token** (15 min) is returned in the body; send it as `Authorization: Bearer <token>`. It is signed with its own secret and carries `kind: "admin"`, `adminId`, `role` and `sid`.
+
+The **refresh token** is never in a response body: it is an httpOnly cookie `romu_admin_rt` (`SameSite=Lax`, `Secure` in production, `Path=/api/v1/admin/auth`). The Studio must call these endpoints with credentials (`fetch(…, { credentials: 'include' })`) from an origin listed in `CORS_ORIGINS`.
+
+### `POST /admin/auth/login`
+
+`{ "email": "admin@romu.app", "password": "…", "keepSignedIn": true }` →
+
+```json
+{
+  "accessToken": "…",
+  "admin": { "id": "…", "name": "Amanda", "email": "admin@romu.app", "role": "owner", "lastLoginAt": "2026-11-26T08:02:00.000Z", "lastLoginCity": "Vilnius" }
+}
+```
+
+- Sets the refresh cookie. `keepSignedIn: true` = 30-day session and a persistent cookie; otherwise a 12-hour session and a browser-session cookie. Both slide on each refresh.
+- Records `lastLoginAt`, `lastLoginIp` and `lastLoginCity` (offline geo-IP; `null` for private IPs). `lastLoginCity` feeds "Last sign-in today at 08:02 from Vilnius".
+- 401 `Invalid email or password` for an unknown email or wrong password (same message); 403 for a deactivated admin.
+
+### `POST /admin/auth/refresh`
+
+No body; reads the cookie. Returns `{ accessToken, admin }` and rotates the cookie. Call it on page load to restore a session. A refresh token that was already used (outside a 10 s grace window) revokes all of that admin's sessions. 401 (and the cookie is cleared) when the cookie is missing, invalid or expired.
+
+### `POST /admin/auth/logout`
+
+No body; revokes the session in the cookie and clears it. Always 200. Access tokens of that session stop working immediately.
+
 ## Rate limits
 
-Per 15 minutes: signed-in requests 600 per user, anonymous requests 100 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.
+Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.

@@ -10,6 +10,7 @@ import { favoriteRoutes } from "../modules/favorite/favorite.route";
 import { notificationPreferenceRoutes, profileRoutes } from "../modules/profile/profile.route";
 import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
 import { helpRoutes } from "../modules/help/help.route";
+import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
 
 const router = Router();
 
@@ -62,7 +63,13 @@ const moduleRoutes = [
     // /app/help, /app/legal/:type (public)
     path: "/app",
     route: helpRoutes
-  }
+  },
+
+  // Content Studio (admin): adminAuth(), separate from app users
+  {
+    path: "/admin/auth",
+    route: adminAuthRoutes
+  },
 
 ];
 

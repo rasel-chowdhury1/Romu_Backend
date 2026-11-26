@@ -23,11 +23,13 @@ const auth = (...userRoles: string[]) => {
       throw new AppError(httpStatus.FORBIDDEN, 'Invalid or expired token');
     }
 
-    const { role, userId, purpose, sid } = decodeData;
+    const { role, userId, purpose, sid, kind } = decodeData;
 
     // Signup / password-reset tokens share the access secret; they are not
-    // login tokens. Every access token belongs to a session.
-    if (purpose || !userId || !role || !sid) {
+    // login tokens. Admin tokens (kind 'admin') never pass app auth, even if
+    // the two secrets were misconfigured to be equal. Every access token
+    // belongs to a session.
+    if (purpose || kind || !userId || !role || !sid) {
       throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid access token');
     }
 

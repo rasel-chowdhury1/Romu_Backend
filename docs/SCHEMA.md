@@ -354,7 +354,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | createdAt / updatedAt | timestamps | | | |
 
 **Indexes:** `{ email: 1 }` unique.
-**Auth:** separate from app users: admin tokens carry `kind: 'admin'` (or use their own secret), and an `adminAuth(...roles)` middleware loads `Admin`.
+**Auth:** separate from app users: admin tokens carry `kind: 'admin'` and are signed with `JWT_ADMIN_ACCESS_SECRET`; `adminAuth(...roles)` checks the session, loads `Admin` and checks `isActive` and the role.
 **On delete:** ⚛ `admin_sessions` and `admin_password_resets` `deleteMany`; `practices.createdBy/updatedBy` and `audit_logs.adminId` `updateMany(..., null)` (SPEC SET NULL). Prefer `isActive: false` over deleting.
 
 ### AdminSession — `admin_sessions`
@@ -363,14 +363,17 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | --- | --- | --- | --- |
 | adminId | ObjectId → Admin | ✓ | |
 | refreshTokenHash | String | ✓ | |
+| previousRefreshTokenHashes | [String] | | `[]` |
 | keepSignedIn | Boolean | | `false` |
 | ip | String | | |
 | userAgent | String | | |
 | expiresAt | Date | ✓ | |
 | revokedAt | Date | | `null` |
+| lastUsedAt | Date | | now |
 | createdAt / updatedAt | timestamps | | |
 
-**Indexes:** `{ refreshTokenHash: 1 }` unique; `{ adminId: 1, revokedAt: 1 }`.
+**Indexes:** `{ refreshTokenHash: 1 }` unique; `{ previousRefreshTokenHashes: 1 }`; `{ adminId: 1, revokedAt: 1 }`; TTL `{ expiresAt: 1 }, expireAfterSeconds: 0`.
+**Rules:** same rotation and reuse detection as `auth_sessions`. Lifetime 12 h, or 30 days with `keepSignedIn`, sliding on refresh. The refresh token travels only in an httpOnly cookie.
 **On delete:** removed with the admin.
 
 ### AdminPasswordReset — `admin_password_resets`

@@ -19,8 +19,21 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 let server: Server | undefined;
 let shuttingDown = false;
 
+const warnAboutConfig = () => {
+  if (!config.jwt_admin_access_secret) {
+    logger.warn('JWT_ADMIN_ACCESS_SECRET is not set: Content Studio sign-in is disabled');
+  } else if (config.jwt_admin_access_secret === config.jwt_access_secret) {
+    logger.warn('JWT_ADMIN_ACCESS_SECRET must differ from JWT_ACCESS_SECRET');
+  }
+  if (config.NODE_ENV === 'production' && !config.cors_origins.length) {
+    logger.warn('CORS_ORIGINS is not set: browsers (the Content Studio) cannot call the API');
+  }
+};
+
 async function main() {
   try {
+    warnAboutConfig();
+
     const dbStartTime = Date.now();
     await mongoose.connect(config.database_url as string, {
       connectTimeoutMS: 10000,
