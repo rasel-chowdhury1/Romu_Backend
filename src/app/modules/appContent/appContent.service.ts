@@ -22,6 +22,7 @@ import {
 import { DurationFilter } from './appContent.constants';
 import { effectiveCurrentStreak } from '../practiceSession/streak';
 import { subscriptionService } from '../subscription/subscription.service';
+import { toPublicMediaUrl, toSignedMediaUrl } from '../../storage';
 
 const PUBLISHED_MEDITATIONS = { ...PUBLISHED_FILTER, type: PRACTICE_TYPE.MEDITATION };
 // Newest first; _id breaks ties between practices published in the same ms.
@@ -155,12 +156,14 @@ const findPublishedById = async (id: string) => {
 // Detail for either type; drafts and soft-deleted practices are 404.
 const getPracticeDetail = async (id: string, userId: string) => {
   const practice = await findPublishedById(id);
-  const [categoryMap, favorite] = await Promise.all([
+  const [categoryMap, favorite, audioUrl] = await Promise.all([
     loadCategoryMap(),
     Favorite.exists({ userId, practiceId: practice._id }),
+    // Presigned per request, valid 15 min. This route is behind requirePremium.
+    toSignedMediaUrl(practice.meditation?.audioUrl),
   ]);
 
-  return toPracticeDetail(practice, categoryMap, { isFavorite: Boolean(favorite) });
+  return toPracticeDetail(practice, categoryMap, { isFavorite: Boolean(favorite), audioUrl });
 };
 
 // Breathwork tab: in the order they were created (no sort field exists).
@@ -217,7 +220,7 @@ const getProfile = async (userId: string, now = new Date()) => {
   return {
     name: user.name ?? '',
     email: user.email,
-    avatarUrl: user.avatarUrl || null,
+    avatarUrl: toPublicMediaUrl(user.avatarUrl),
     memberSince: user.createdAt,
     stats: {
       currentStreak: effectiveCurrentStreak(user.stats, user.timezone, now),

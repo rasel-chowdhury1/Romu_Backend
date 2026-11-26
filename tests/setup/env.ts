@@ -2,6 +2,10 @@
 // src/app/config reads these instead of the developer's .env values
 // (dotenv never overrides variables that are already set).
 process.env.NODE_ENV = 'test';
+// Local storage driver writes here, never into the repo.
+process.env.STORAGE_DRIVER = 'local';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+process.env.UPLOAD_DIR = require('path').join(require('os').tmpdir(), 'romu-test-uploads');
 process.env.JWT_ACCESS_SECRET = 'test-access-secret';
 process.env.JWT_ACCESS_EXPIRES_IN = '15m';
 process.env.OTP_TOKEN_EXPIRE_TIME = '20m';

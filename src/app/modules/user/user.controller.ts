@@ -4,7 +4,6 @@ import sendResponse from '../../utils/sendResponse';
 import { userService } from './user.service';
 
 import httpStatus from 'http-status';
-import { storeFile } from '../../utils/fileHelper';
 import { getTokenFromRequest } from '../../utils/tokenManage';
 
 
@@ -40,9 +39,8 @@ const userCreateVarification = catchAsync(async (req, res) => {
 });
 
 const updateMyProfile = catchAsync(async (req: Request, res: Response) => {
-  const uploadedAvatarUrl = req.file ? storeFile('profile', req.file.filename) : undefined;
-
-  const result = await userService.updateUser(req.user.userId, req.body, uploadedAvatarUrl);
+  // Avatars go through POST /app/profile/avatar (validated, resized).
+  const result = await userService.updateUser(req.user.userId, req.body);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,

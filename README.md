@@ -51,6 +51,37 @@ Sign-in endpoints accept `device` (`platform`, `model`, `osVersion`, `appVersion
 
 `GET /` serves a server monitoring page (CPU, error log, response times) behind HTTP Basic auth using `MONITOR_USERNAME` / `MONITOR_PASSWORD`.
 
+## Media storage
+
+Uploads go through `src/app/storage` and the database stores **object keys** (`public/avatars/<uuid>.jpg`, `private/audio/<uuid>.m4a`), never URLs. Keys are unique, so a replaced file always gets a new key and objects are uploaded with `Cache-Control: max-age=31536000, immutable`.
+
+| Prefix | Contents | Served |
+|---|---|---|
+| `public/` | avatars, practice covers, category and breathing icons | directly from `PUBLIC_MEDIA_BASE_URL` |
+| `private/` | meditation audio | only via presigned GET URLs, valid 15 min, made per request for users who pass the premium check |
+
+- `STORAGE_DRIVER=local` (default): files under `UPLOAD_DIR`, served by the API at `/media`. **Dev and tests only**: private files are not protected.
+- `STORAGE_DRIVER=s3`: AWS S3, or Cloudflare R2 / MinIO with `S3_ENDPOINT`. Needs `S3_BUCKET`, `S3_REGION` (default `eu-central-1`), `PUBLIC_MEDIA_BASE_URL` and credentials (`S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, or an IAM role).
+
+Bucket policy: keep Block Public Access on for everything except this policy, which makes only `public/` readable (replace `romu-media`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadForPublicPrefix",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::romu-media/public/*"
+    }
+  ]
+}
+```
+
+With CloudFront in front, use Origin Access Control instead of a public policy and restrict the distribution to `public/*`. The API's own IAM user/role needs `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `arn:aws:s3:::romu-media/*`.
+
 ## Scripts
 
 | Script | What it does |

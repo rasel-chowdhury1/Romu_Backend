@@ -19,11 +19,21 @@ export const parseTrustProxy = (value?: string): boolean | number | string | und
   return v;
 };
 
-const aws = {
-  accessKeyId: process.env.S3_BUCKET_ACCESS_KEY,
-  secretAccessKey: process.env.S3_BUCKET_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION,
-  bucket: process.env.AWS_BUCKET_NAME,
+// Media storage (see src/app/storage). `local` is for dev and tests only:
+// it serves everything, including private/, without signatures.
+const storage = {
+  driver: (process.env.STORAGE_DRIVER || 'local') as 'local' | 's3',
+  uploadDir: path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), 'public', 'uploads')),
+  s3: {
+    bucket: process.env.S3_BUCKET,
+    region: process.env.S3_REGION || 'eu-central-1',
+    accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+    // R2 / MinIO; uses path-style URLs when set
+    endpoint: process.env.S3_ENDPOINT || undefined,
+  },
+  // Base URL for public/ keys: the bucket or CloudFront domain
+  publicMediaBaseUrl: process.env.PUBLIC_MEDIA_BASE_URL,
 };
 
 export default {
@@ -46,7 +56,7 @@ export default {
   contact_email: process.env.CONTACT_EMAIL,
   otp_expire_time: process.env.OTP_EXPIRE_TIME,
   otp_token_expire_time: process.env.OTP_TOKEN_EXPIRE_TIME,
-  aws,
+  storage,
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,
   frontend_url: process.env.FRONTEND_URL,

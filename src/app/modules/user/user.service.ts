@@ -10,7 +10,7 @@ import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
 import mongoose, { Types } from 'mongoose'
 import { OnboardingGoal } from './user.constants'
-import { deleteFile } from '../../utils/deleteFile'
+import { deleteMedia, toPublicMediaUrl } from '../../storage'
 import { Favorite } from '../favorite/favorite.model'
 import { PracticeSession } from '../practiceSession/practiceSession.model'
 import { VerificationCode } from '../verificationCode/verificationCode.model'
@@ -146,8 +146,8 @@ const otpVerifyAndCreateUser = async ({
 }
 
 // Fields a user may change on their own profile.
-// avatarUrl is not here: it is only set from a server-side upload, never from
-// the request body (it is later used as a file path on account deletion).
+// avatarUrl is not here: it holds a storage key set only by the avatar
+// upload, never from the request body (deletion uses it as a key).
 const SELF_EDITABLE_FIELDS = [
   'name',
   'language',
@@ -156,16 +156,11 @@ const SELF_EDITABLE_FIELDS = [
   'onboardingGoal',
 ] as const
 
-const updateUser = async (
-  id: string,
-  payload: Record<string, unknown>,
-  uploadedAvatarUrl?: string,
-) => {
+const updateUser = async (id: string, payload: Record<string, unknown>) => {
   const update: Record<string, unknown> = {}
   for (const field of SELF_EDITABLE_FIELDS) {
     if (payload[field] !== undefined) update[field] = payload[field]
   }
-  if (uploadedAvatarUrl) update.avatarUrl = uploadedAvatarUrl
 
   const user = await User.findByIdAndUpdate(id, update, {
     new: true,
@@ -259,13 +254,13 @@ const deleteAccount = async (
   })
 
   // Files can't be part of the transaction; remove after commit.
-  if (avatarUrl) deleteFile(avatarUrl)
+  await deleteMedia(avatarUrl)
   return deleted
 }
 
 const getMyProfile  = async (userId: string) => {
   const result = await User.findById(userId).lean();
-  return result
+  return result && { ...result, avatarUrl: toPublicMediaUrl(result.avatarUrl) }
 }
 
 const getAllUsers = async (query: Record<string, unknown>) => {

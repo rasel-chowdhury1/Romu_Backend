@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { TCategory } from '../category/category.interface';
 import { TBreathingPattern, TPractice } from './practice.interface';
 import { BREATHING_LENGTH_MINUTES } from './practice.constants';
+import { toPublicMediaUrl } from '../../storage';
 
 export type PracticeDoc = TPractice & { _id: Types.ObjectId };
 export type CategoryDoc = TCategory & { _id: Types.ObjectId };
@@ -17,7 +18,7 @@ export const toCategoryRef = (c: CategoryDoc) => ({
 export const toCategory = (c: CategoryDoc) => ({
   ...toCategoryRef(c),
   description: c.description,
-  iconUrl: c.iconUrl,
+  iconUrl: toPublicMediaUrl(c.iconUrl),
   sortOrder: c.sortOrder,
 });
 
@@ -62,7 +63,7 @@ export const toPracticeCard = (p: PracticeDoc, categories: CategoryMap) => {
     id: p._id.toString(),
     type: p.type,
     title: p.title,
-    imageUrl: p.imageUrl || null,
+    imageUrl: toPublicMediaUrl(p.imageUrl),
     durationSeconds: p.meditation?.durationSeconds ?? null,
     pattern: p.breathing ? toBreathingPattern(p.breathing) : null,
     subtitle: p.breathing?.subtitle ?? null,
@@ -75,10 +76,11 @@ export type PracticeCard = ReturnType<typeof toPracticeCard>;
 
 // Detail screen: the card plus everything needed to play it. Audio fields
 // are here only, which is why the detail route sits behind requirePremium.
+// `audioUrl` is a presigned URL made by the caller for this request.
 export const toPracticeDetail = (
   p: PracticeDoc,
   categories: CategoryMap,
-  { isFavorite }: { isFavorite: boolean },
+  { isFavorite, audioUrl }: { isFavorite: boolean; audioUrl: string | null },
 ) => ({
   ...toPracticeCard(p, categories),
   description: p.description,
@@ -86,7 +88,7 @@ export const toPracticeDetail = (
   style: p.meditation?.style ?? null,
   audio: p.meditation
     ? {
-        url: p.meditation.audioUrl || null,
+        url: audioUrl,
         durationSeconds: p.meditation.durationSeconds ?? null,
         codec: p.meditation.audioCodec ?? null,
         bitrateKbps: p.meditation.audioBitrateKbps ?? null,

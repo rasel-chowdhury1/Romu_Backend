@@ -1,14 +1,11 @@
 import { Router } from 'express';
 import auth from '../../middleware/auth';
-import fileUpload from '../../middleware/fileUpload';
-import parseData from '../../middleware/parseData';
 import validateRequest from '../../middleware/validateRequest';
 import { verifyOtpValidations } from '../otp/otp.validation';
 import { userController } from './user.controller';
 import { userValidation } from './user.validation';
 import { USER_ROLE } from './user.constants';
 import { limiter } from '../../utils/limiter';
-const upload = fileUpload('./public/uploads/profile');
 
 export const userRoutes = Router();
 
@@ -27,11 +24,10 @@ userRoutes
     userController.userCreateVarification,
   )
 
+  // JSON fields only; the avatar has its own endpoint (POST /app/profile/avatar).
   .patch(
     "/update-my-profile",
     auth(USER_ROLE.USER, USER_ROLE.ADMIN),
-    upload.single('image'),
-    parseData(),
     userController.updateMyProfile
   )
 

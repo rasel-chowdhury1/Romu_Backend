@@ -207,6 +207,20 @@ describe('GET /app/practices/:id', () => {
     });
   });
 
+  it('turns stored keys into URLs: signed audio, public cover', async () => {
+    const audioKey = `private/audio/${new Types.ObjectId().toString()}.m4a`;
+    const coverKey = `public/practices/${new Types.ObjectId().toString()}.jpg`;
+    await Practice.updateOne({ _id: ids.longCalm }, { 'meditation.audioUrl': audioKey, imageUrl: coverKey });
+    try {
+      const { body } = await get(`/practices/${ids.longCalm}`).expect(200);
+      // Local driver in tests; with S3 these are presigned / CDN URLs.
+      expect(body.data.audio.url).toMatch(new RegExp(`/media/${audioKey}$`));
+      expect(body.data.imageUrl).toMatch(new RegExp(`/media/${coverKey}$`));
+    } finally {
+      await Practice.updateOne({ _id: ids.longCalm }, { 'meditation.audioUrl': '/audio/Long calm.m4a', imageUrl: '' });
+    }
+  });
+
   it('reports isFavorite for the current user only', async () => {
     await Favorite.create({ userId, practiceId: ids.longCalm });
     await Favorite.create({ userId: new Types.ObjectId(), practiceId: ids.shortCalm });

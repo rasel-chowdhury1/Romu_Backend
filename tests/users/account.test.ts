@@ -171,7 +171,7 @@ describe('avatar files', () => {
     await request(app)
       .patch('/api/v1/users/update-my-profile')
       .set('Authorization', `Bearer ${token}`)
-      .field('data', JSON.stringify({ name: 'New name', avatarUrl: '/../.env' }))
+      .send({ name: 'New name', avatarUrl: '/../.env' })
       .expect(200);
 
     const user = await User.findOne({ email: 'a@example.com' });

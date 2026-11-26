@@ -28,6 +28,12 @@ if (config.trust_proxy !== undefined) {
 /* ---------- Core middlewares ---------- */
 app.use(express.static('public'));
 
+// Local storage driver (dev/tests): serve uploaded media. Keys are unique,
+// so files can be cached forever. In production use STORAGE_DRIVER=s3.
+if (config.storage.driver === 'local') {
+  app.use('/media', express.static(config.storage.uploadDir, { maxAge: '365d', immutable: true }));
+}
+
 app.use(express.urlencoded({ extended: true }));
 
 app.use(express.json());
