@@ -6,6 +6,7 @@ import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
 import { logger } from './app/utils/logger';
 import { startScheduledJobs, stopScheduledJobs } from './app/jobs';
+import { storeNotificationService } from './app/modules/storeNotification/storeNotification.service';
 
 // Optional override for networks whose resolver can't do SRV lookups
 // (mongodb+srv). Leave unset in containers/VPCs so private DNS keeps working.
@@ -73,6 +74,9 @@ const shutdown = async (signal: string, exitCode = 0) => {
     if (server) {
       await new Promise<void>((resolve) => server!.close(() => resolve()));
     }
+    // Store notifications already acknowledged with 200 finish processing
+    // (anything cut off is picked up by the retry job).
+    await storeNotificationService.idle();
     await mongoose.disconnect();
   } finally {
     process.exit(exitCode);

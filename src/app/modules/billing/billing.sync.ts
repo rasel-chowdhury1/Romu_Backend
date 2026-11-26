@@ -133,14 +133,29 @@ export const applyStoreState = async (
 
     let paymentsAdded = 0;
     // The first paid charge of a subscription is `new` (a trial converting
-    // counts as new); later ones are renewals.
+    // counts as new); later ones are renewals. Charges can arrive out of
+    // order (a late notification, a restore backfilling history): an earlier
+    // charge takes `new` and the one that had it becomes a renewal. Only the
+    // type changes; amounts are never rewritten.
     for (const charge of [...state.charges].sort((a, b) => +a.occurredAt - +b.occurredAt)) {
-      const hasPaid = await Payment.exists({ subscriptionId: sub._id, type: { $ne: 'refund' } }).session(session);
+      if (await Payment.exists({ storeTransactionId: charge.storeTransactionId }).session(session)) continue;
+      const earlier = await Payment.exists({
+        subscriptionId: sub._id,
+        type: { $ne: 'refund' },
+        occurredAt: { $lte: charge.occurredAt },
+      }).session(session);
+      if (!earlier) {
+        await Payment.updateMany(
+          { subscriptionId: sub._id, type: 'new' },
+          { $set: { type: 'renewal' } },
+          { session },
+        );
+      }
       const added = await insertPaymentOnce(
         {
           ...base,
           storeTransactionId: charge.storeTransactionId,
-          type: hasPaid ? 'renewal' : 'new',
+          type: earlier ? 'renewal' : 'new',
           ...splitStoreFee(charge.grossCents),
           currency: charge.currency,
           country: charge.country,

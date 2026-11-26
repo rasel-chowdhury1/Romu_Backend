@@ -78,7 +78,9 @@ const rootlimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
-  skip,
+  // Store webhooks come from Apple's / Google's shared IPs and are
+  // authenticated by signature, so they never count against an IP.
+  skip: (req) => skip() || req.originalUrl.startsWith('/api/v1/webhooks/'),
   handler: tooMany('Too many requests from this device. Please try again later'),
 });
 

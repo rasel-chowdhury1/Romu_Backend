@@ -1,0 +1,33 @@
+// Retry job: unprocessed notifications get up to this many attempts.
+export const STORE_NOTIFICATION_MAX_ATTEMPTS = 10;
+// Leave fresh notifications to the immediate (in-request) processing.
+export const STORE_NOTIFICATION_RETRY_AFTER_MS = 60 * 1000;
+export const STORE_NOTIFICATION_RETRY_BATCH = 50;
+
+// Google Real-time Developer Notifications: subscriptionNotification.notificationType
+export const GOOGLE_RTDN_TYPES: Record<number, string> = {
+  1: 'SUBSCRIPTION_RECOVERED',
+  2: 'SUBSCRIPTION_RENEWED',
+  3: 'SUBSCRIPTION_CANCELED',
+  4: 'SUBSCRIPTION_PURCHASED',
+  5: 'SUBSCRIPTION_ON_HOLD',
+  6: 'SUBSCRIPTION_IN_GRACE_PERIOD',
+  7: 'SUBSCRIPTION_RESTARTED',
+  8: 'SUBSCRIPTION_PRICE_CHANGE_CONFIRMED',
+  9: 'SUBSCRIPTION_DEFERRED',
+  10: 'SUBSCRIPTION_PAUSED',
+  11: 'SUBSCRIPTION_PAUSE_SCHEDULE_CHANGED',
+  12: 'SUBSCRIPTION_REVOKED',
+  13: 'SUBSCRIPTION_EXPIRED',
+  17: 'SUBSCRIPTION_ITEMS_CHANGED',
+  18: 'SUBSCRIPTION_CANCELLATION_SCHEDULED',
+  19: 'SUBSCRIPTION_PRICE_CHANGE_UPDATED',
+  20: 'SUBSCRIPTION_PENDING_PURCHASE_CANCELED',
+  22: 'SUBSCRIPTION_PRICE_STEP_UP_CONSENT_UPDATED',
+};
+
+export const GOOGLE_VOIDED_TYPE = 'VOIDED_PURCHASE';
+export const TEST_NOTIFICATION_TYPE = 'TEST';
+
+// How far back the daily job reads the Voided Purchases API (max 30 days).
+export const GOOGLE_VOIDED_LOOKBACK_DAYS = 7;

@@ -11,6 +11,7 @@ import { notificationPreferenceRoutes, profileRoutes } from "../modules/profile/
 import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
 import { helpRoutes } from "../modules/help/help.route";
 import { billingRoutes } from "../modules/billing/billing.route";
+import { webhookRoutes } from "../modules/storeNotification/storeNotification.route";
 import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
 import { adminSettingsRoutes } from "../modules/adminSettings/adminSettings.route";
 import { adminUsersRoutes } from "../modules/adminUsers/adminUsers.route";
@@ -68,6 +69,11 @@ const moduleRoutes = [
   {
     path: "/app/billing",
     route: billingRoutes
+  },
+  {
+    // Apple / Google server notifications (signature-verified, no user auth)
+    path: "/webhooks",
+    route: webhookRoutes
   },
   {
     // /app/help, /app/legal/:type (public)
