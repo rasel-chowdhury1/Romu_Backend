@@ -11,6 +11,7 @@ import { notificationPreferenceRoutes, profileRoutes } from "../modules/profile/
 import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
 import { helpRoutes } from "../modules/help/help.route";
 import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
+import { adminSettingsRoutes } from "../modules/adminSettings/adminSettings.route";
 
 const router = Router();
 
@@ -69,6 +70,10 @@ const moduleRoutes = [
   {
     path: "/admin/auth",
     route: adminAuthRoutes
+  },
+  {
+    path: "/admin/settings",
+    route: adminSettingsRoutes
   },
 
 ];

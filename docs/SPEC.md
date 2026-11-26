@@ -475,7 +475,7 @@ Use this as the checklist when building each API module.
 
 The two PDFs disagree in a few places. Settle these with the designer or client before coding, because several change the schema.
 
-- [ ] **Monthly price**: app Profile and Subscription show €9.99/month; admin Settings and Earnings show €11.99. Which is correct?
+- [ ] **Monthly price**: app Profile and Subscription show €9.99/month; admin Settings and Earnings show €11.99. Which is correct? *(For now the backend's static plans use the admin values: €11.99 monthly, €59.99 yearly, 7-day trial. Client to confirm.)*
 - [ ] **Breathing categories**: the app's breathing sheet groups exercises as Calm down / Focus / Sleep, but the admin breathing editor has no category field. Add `category_id` to `breathing_details`, or drop the grouping?
 - [ ] **Onboarding goals vs categories**: onboarding offers 6 goals (Anxiety, Panic, Racing thoughts, Anger/tension, Sleep, Breathwork); Library has 4 categories. How does a goal map to recommendations?
 - [ ] **Featured across types**: both meditation and breathing editors have a Featured toggle, but Home has one "Today's pick". Assumed: one featured practice across both types.
@@ -485,7 +485,7 @@ The two PDFs disagree in a few places. Settle these with the designer or client 
 - [ ] **Free vs premium content**: the paywall says "Everything unlocks". Is any content free without a subscription? If yes, add `practices.is_free`.
 - [ ] **Email change**: Edit profile shows an email field. Does a change need OTP re-verification? (Schema already supports `purpose = email_change`.)
 - [ ] **Data export**: Privacy says users can "see, export or erase" data, but no export screen exists.
-- [ ] **Admin forgot password**: the login has "Forgot password?" but also says "Contact your developer to reset access". Pick one.
+- [x] **Admin forgot password**: the login has "Forgot password?" but also says "Contact your developer to reset access". *Decided: build "Forgot password?" (emailed single-use link, 30 min). The "Contact your developer" line can go from the design.*
 - [ ] **Bell icon**: Home shows a notification bell with a red dot but no inbox screen is designed. Needed for `user_notifications`.
 - [ ] **Downloads**: the delete sheet mentions "audio downloaded to this phone". Offline downloads are device-only, so no table, but confirm the feature exists.
 - [ ] **Small text bugs** (no schema impact): "For mornings" tile reuses the sleep description in the app; "Morning Clam" typo on Home; player says 12 min but timer shows 15:00.

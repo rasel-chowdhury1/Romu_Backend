@@ -309,6 +309,37 @@ No body; reads the cookie. Returns `{ accessToken, admin }` and rotates the cook
 
 No body; revokes the session in the cookie and clears it. Always 200. Access tokens of that session stop working immediately.
 
+### `POST /admin/auth/forgot-password`
+
+`{ "email": "admin@romu.app" }` → always 200 with the same message, whether or not the email belongs to an active admin. If it does, emails a link `{STUDIO_URL}/reset-password?token=…` that works **once** within **30 minutes**; requesting a new link invalidates older ones. Per admin at most 3 links per 15 minutes and one per 60 s (extra requests silently send nothing), on top of the per-IP limit. 503 if `STUDIO_URL` isn't configured.
+
+### `POST /admin/auth/reset-password`
+
+`{ "token": "<from the link>", "password": "8+ characters" }` → 200, password changed and **every** session of that admin revoked (sign in again). 400 `This reset link is invalid or has expired…` for an unknown, used or expired token.
+
+## Settings (`/admin/settings`)
+
+All need an admin access token.
+
+| Endpoint | Body | Notes |
+|---|---|---|
+| `GET /profile` | | The admin JSON (as in login) |
+| `PATCH /profile` | `{ name?, email?, currentPassword? }` | Changing `email` requires `currentPassword` (400 if missing or wrong); an email used by another admin is 409 |
+| `PATCH /password` | `{ currentPassword, newPassword }` | `newPassword` 8+ chars and different from the current one. Revokes the admin's other sessions; returns `{ accessToken }` and a new refresh cookie for this one |
+| `GET /plans` | | Read-only paywall plans, below |
+
+```json
+{
+  "currency": "EUR", "trialDays": 7, "editable": false,
+  "plans": [
+    { "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month" },
+    { "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year", "pricePerMonth": 5, "savePercent": 58 }
+  ]
+}
+```
+
+Prices come from static config (`SUBSCRIPTION_PLAN_CONFIG`); the real prices are set in App Store Connect and Google Play Console. The monthly price is still open in SPEC §10.
+
 ## Rate limits
 
-Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.
+Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit, admin forgot-password shares the forgot-password limit and admin reset-password the OTP-verify limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.

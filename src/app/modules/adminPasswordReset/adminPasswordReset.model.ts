@@ -1,7 +1,6 @@
 import { model, Schema } from 'mongoose';
 import { TAdminPasswordReset } from './adminPasswordReset.interface';
-
-const RESET_TOKEN_LIFETIME_MS = 30 * 60 * 1000;
+import { ADMIN_RESET_TOKEN_LIFETIME_MS } from './adminPasswordReset.constants';
 const CLEANUP_AFTER_EXPIRY_SECONDS = 24 * 60 * 60;
 
 const adminPasswordResetSchema = new Schema<TAdminPasswordReset>(
@@ -11,7 +10,7 @@ const adminPasswordResetSchema = new Schema<TAdminPasswordReset>(
     expiresAt: {
       type: Date,
       required: true,
-      default: () => new Date(Date.now() + RESET_TOKEN_LIFETIME_MS),
+      default: () => new Date(Date.now() + ADMIN_RESET_TOKEN_LIFETIME_MS),
     },
     usedAt: { type: Date, default: null },
   },
@@ -22,6 +21,8 @@ const adminPasswordResetSchema = new Schema<TAdminPasswordReset>(
 );
 
 adminPasswordResetSchema.index({ tokenHash: 1 }, { unique: true });
+// Per-admin throttle and "only the newest link works"
+adminPasswordResetSchema.index({ adminId: 1, createdAt: -1 });
 adminPasswordResetSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: CLEANUP_AFTER_EXPIRY_SECONDS },

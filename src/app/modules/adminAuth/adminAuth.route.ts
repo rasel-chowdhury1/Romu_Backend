@@ -16,4 +16,16 @@ adminAuthRoutes
     adminAuthController.login,
   )
   .post('/refresh', limiter.adminRefreshLimiter, adminAuthController.refresh)
-  .post('/logout', adminAuthController.logout);
+  .post('/logout', adminAuthController.logout)
+  .post(
+    '/forgot-password',
+    limiter.forgotPasswordLimiter,
+    validateRequest(adminAuthValidation.forgotPasswordSchema),
+    adminAuthController.forgotPassword,
+  )
+  .post(
+    '/reset-password',
+    limiter.verifyOtpLimiter,
+    validateRequest(adminAuthValidation.resetPasswordSchema),
+    adminAuthController.resetPassword,
+  );

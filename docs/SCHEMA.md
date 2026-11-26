@@ -387,7 +387,9 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | createdAt | timestamp (no updatedAt) | | |
 
 **Indexes:** `{ tokenHash: 1 }` unique; TTL `{ expiresAt: 1 }, expireAfterSeconds: 86400`.
-**On delete:** removed with the admin. **Blocked on SPEC §10** ("Forgot password?" vs "Contact your developer"), so build this only once that's answered.
+**Indexes (added):** `{ adminId: 1, createdAt: -1 }` (per-admin throttle).
+**Rules:** the token is 32 random bytes, emailed as a Studio link and stored as its SHA-256 hash. A reset claims the row atomically (`usedAt: null`, not expired) in the same transaction as the password change and the revocation of every admin session. A new request marks older unused rows used. At most 3 rows per admin per 15 minutes, 60 s apart.
+**On delete:** removed with the admin.
 
 ### AuditLog — `audit_logs`
 

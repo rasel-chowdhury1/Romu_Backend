@@ -1,5 +1,6 @@
 import config from "../config";
 import { sendEmail } from "./mailSender";
+import { escapeHtml } from "./escapeHtml";
 
 interface OtpSendEmailParams {
   sentTo: string;
@@ -40,7 +41,7 @@ const otpSendEmail = async ({
   expiredAt,
 }: OtpSendEmailParams): Promise<void> => {
   const body = `
-    <p>Hello${name ? ` <strong>${name}</strong>` : ''},</p>
+    <p>Hello${name ? ` <strong>${escapeHtml(name)}</strong>` : ''},</p>
     <p>Use this code to continue. It is valid for a limited time.</p>
     <div style="background-color: #f4f6f5; border: 1px dashed ${primaryColor}; padding: 20px; text-align: center; border-radius: 6px; margin: 24px 0;">
       <p style="margin: 0; font-size: 28px; font-weight: bold; color: ${primaryColor}; letter-spacing: 4px;">${otp}</p>
@@ -57,7 +58,7 @@ const sendWelcomeEmail = async ({
   name,
 }: WelcomeEmailParams): Promise<void> => {
   const body = `
-    <p>Hello${name ? ` <strong>${name}</strong>` : ''},</p>
+    <p>Hello${name ? ` <strong>${escapeHtml(name)}</strong>` : ''},</p>
     <p>Your ${config.project_name} account is ready.</p>
   `;
 
@@ -68,4 +69,36 @@ const sendWelcomeEmail = async ({
   );
 };
 
-export { otpSendEmail, sendWelcomeEmail };
+interface AdminPasswordResetEmailParams {
+  sentTo: string;
+  name: string;
+  link: string;
+  expiresAt: Date;
+}
+
+// Content Studio "Forgot password?": a single-use link, valid 30 minutes.
+const adminPasswordResetEmail = async ({
+  sentTo,
+  name,
+  link,
+  expiresAt,
+}: AdminPasswordResetEmailParams): Promise<void> => {
+  const safeLink = escapeHtml(link);
+  const body = `
+    <p>Hello${name ? ` <strong>${escapeHtml(name)}</strong>` : ''},</p>
+    <p>Someone asked to reset the password for your ${config.project_name} Content Studio account.</p>
+    <p style="text-align: center; margin: 28px 0;">
+      <a href="${safeLink}" style="background-color: ${primaryColor}; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; display: inline-block;">Reset password</a>
+    </p>
+    <p style="font-size: 14px; color: #666;">The link works once and expires at <strong>${expiresAt.toUTCString()}</strong>.</p>
+    <p style="font-size: 14px; color: #666;">If you didn't ask for this, ignore this email: your password stays the same.</p>
+  `;
+
+  await sendEmail(
+    sentTo,
+    `Reset your ${config.project_name} Content Studio password`,
+    layout('Reset your password', body),
+  );
+};
+
+export { otpSendEmail, sendWelcomeEmail, adminPasswordResetEmail };

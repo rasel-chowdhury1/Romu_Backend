@@ -1,6 +1,17 @@
 import { z } from 'zod';
 
-const email = z.string({ required_error: 'Email is required' }).trim().toLowerCase().email();
+export const adminEmailSchema = z
+  .string({ required_error: 'Email is required' })
+  .trim()
+  .toLowerCase()
+  .email();
+const email = adminEmailSchema;
+
+// Studio password rule (design: "At least 8 characters").
+export const adminPasswordSchema = z
+  .string({ required_error: 'Password is required' })
+  .min(8, { message: 'Password must be at least 8 characters long' })
+  .max(128);
 
 const loginSchema = z.object({
   body: z
@@ -12,6 +23,21 @@ const loginSchema = z.object({
     .strict(),
 });
 
+const forgotPasswordSchema = z.object({
+  body: z.object({ email }).strict(),
+});
+
+const resetPasswordSchema = z.object({
+  body: z
+    .object({
+      token: z.string({ required_error: 'Reset token is required' }).min(20).max(200),
+      password: adminPasswordSchema,
+    })
+    .strict(),
+});
+
 export const adminAuthValidation = {
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 };

@@ -26,3 +26,21 @@ export type Plan = (typeof PLANS)[number];
 export type SubscriptionStatus =
   (typeof SUBSCRIPTION_STATUS)[keyof typeof SUBSCRIPTION_STATUS];
 export type StoreEnvironment = (typeof STORE_ENVIRONMENTS)[number];
+
+// Paywall plans (SPEC §8 "static plan config"), read-only in the Studio
+// Settings page. Values from the admin design; SPEC §10 still has the
+// monthly price open (app shows €9.99, admin €11.99). Changing a price here
+// changes paywall text only: the real price lives in App Store Connect and
+// Google Play Console.
+export const SUBSCRIPTION_PLAN_CONFIG = {
+  currency: 'EUR',
+  trialDays: 7, // applies to both plans
+  plans: [
+    { plan: 'monthly', productId: 'romu_monthly', price: 11.99, period: 'month' },
+    { plan: 'yearly', productId: 'romu_yearly', price: 59.99, period: 'year' },
+  ],
+} as const satisfies {
+  currency: string;
+  trialDays: number;
+  plans: readonly { plan: Plan; productId: string; price: number; period: 'month' | 'year' }[];
+};
