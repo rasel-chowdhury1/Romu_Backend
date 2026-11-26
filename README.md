@@ -5,6 +5,7 @@ REST API for the Romù meditation and breathwork app and its Content Studio admi
 - **Spec (meaning and business rules):** [docs/SPEC.md](docs/SPEC.md)
 - **Mongo schema (collections, fields, indexes, delete rules):** [docs/SCHEMA.md](docs/SCHEMA.md)
 - **Designs:** [docs/designs/](docs/designs/) (`Romu_App.pdf`, `Romu_Dashboard.pdf`)
+- **API (app content endpoints, card shape, rate limits):** [docs/API.md](docs/API.md)
 - **Conventions for contributors and Claude Code:** [CLAUDE.md](CLAUDE.md)
 
 ## Stack

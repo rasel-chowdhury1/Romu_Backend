@@ -10,6 +10,19 @@ export const PRACTICE_STATUS = {
 
 export const MEDITATION_STYLES = ['guided', 'unguided'] as const;
 
+// Every app-facing query starts from this: drafts and soft-deleted
+// practices never reach the app (SPEC §8).
+export const PUBLISHED_FILTER = {
+  status: PRACTICE_STATUS.PUBLISHED,
+  deletedAt: null,
+} as const;
+
+// "Under 10 min" / "10 min +" filters
+export const SHORT_PRACTICE_MAX_SECONDS = 600;
+
+// Session lengths offered for breathing exercises
+export const BREATHING_LENGTH_MINUTES = [1, 3, 5] as const;
+
 // Admin field limits
 export const PRACTICE_TITLE_MAX = 60;
 export const PRACTICE_DESCRIPTION_MAX = 240;

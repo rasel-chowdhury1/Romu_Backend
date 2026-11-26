@@ -4,6 +4,7 @@ import { authRoutes } from "../modules/auth/auth.route";
 import { otpRoutes } from "../modules/otp/otp.routes";
 import { settingsRoutes } from "../modules/setting/setting.route";
 import { ContactRoutes } from "../modules/contactUs/contactUs.route";
+import { appContentRoutes } from "../modules/appContent/appContent.route";
 
 const router = Router();
 
@@ -27,6 +28,10 @@ const moduleRoutes = [
   {
     path: "/contactUs",
     route: ContactRoutes
+  },
+  {
+    path: "/app",
+    route: appContentRoutes
   }
 
 ];

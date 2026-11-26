@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Romù source of truth: `docs/SPEC.md` = meaning and business rules; `docs/SCHEMA.md` = the Mongo shape (collections, embedded docs, fields, indexes, delete cascades); `docs/designs/` = app + Content Studio PDFs. Build models from SCHEMA.md; if it and SPEC.md disagree, ask. Follow the existing patterns in this repo; do not introduce new frameworks unless asked. `docs/SPEC.md` §10 lists open product questions: ask, don't guess.
+Romù source of truth: `docs/SPEC.md` = meaning and business rules; `docs/SCHEMA.md` = the Mongo shape (collections, embedded docs, fields, indexes, delete cascades); `docs/designs/` = app + Content Studio PDFs; `docs/API.md` = app endpoint contracts (update it with any endpoint change). Build models from SCHEMA.md; if it and SPEC.md disagree, ask. Follow the existing patterns in this repo; do not introduce new frameworks unless asked. `docs/SPEC.md` §10 lists open product questions: ask, don't guess.
 
 ## Decisions
 1. **MongoDB + Mongoose stay.** SCHEMA.md maps SPEC.md: tables → collections, FKs → `ObjectId` refs, 1:1 detail tables → embedded subdocuments (`practices.meditation` / `practices.breathing`), ON DELETE rules → explicit cleanup in the service layer. Multi-document writes marked ⚛ in SCHEMA.md use transactions, so MongoDB must be a replica set (`docker compose up -d` locally).
@@ -33,7 +33,8 @@ Each feature is `src/app/modules/<name>/` with **route → controller → servic
 - Controllers and services each export one object (`export const userService = { ... }`).
 
 Shared pieces:
-- **Validation:** `validateRequest` parses `{ body, files, file, cookies }`, so schemas are `z.object({ body: z.object({...}) })`. `params`/`query` are not validated. For multipart, the client sends JSON in a `data` field and `parseData()` swaps it into `req.body`.
+- **Validation:** `validateRequest` parses `{ body, params, query, files, file, cookies }`, so schemas are `z.object({ body: …, params: …, query: … })`. It validates only (coerced values aren't written back). For multipart, the client sends JSON in a `data` field and `parseData()` swaps it into `req.body`.
+- **App content** (`modules/appContent`, `/api/v1/app`, documented in `docs/API.md`): every app query starts from `PUBLISHED_FILTER` (practice.constants) and every list returns `toPracticeCard` from `practice/practice.serializer.ts`; don't hand-build practice JSON. Gate premium-only responses with `requirePremium` (no-op unless `ENFORCE_PREMIUM=true`).
 - **Errors:** `middleware/globalErrorhandler.ts` normalizes Zod, Mongoose (validation/cast/11000) and Multer errors plus `AppError` into `{ success:false, message, errorSources }`. `err` and `stack` are only included when `NODE_ENV=development`.
 - **Auth:** `auth(...roles)` reads `Authorization: Bearer` or a `token` header (via `getTokenFromRequest`), verifies the 15-min access JWT, requires its session (`sid`) to be live in `auth_sessions`, rejects blocked users, and sets `req.user` to the decoded payload (`userId`, `role`, `sid`, …), not the user document.
 - **Sessions** (`authSession.service`): every sign-in path (login, signup verify, `POST /auth/social`) ends in `createSession(user, { device, rememberMe, timezone })`. Refresh tokens are opaque, stored hashed, rotated on `POST /auth/refresh` with reuse detection (rules in SCHEMA.md). To sign someone out, revoke sessions (`revokeSession` / `revokeAllSessions`); never rely on access-token expiry.
