@@ -239,6 +239,25 @@ describe('GET /app/breathwork', () => {
     expect(titles(body.data.practices)).toEqual(['Calm down — long exhale', 'Focus — box breathing']);
     expect(body.data.practices[1].pattern).toMatchObject({ text: '4 · 4 · 4 · 4', cyclesPerMinute: 3.8 });
   });
+
+  it('includes the phases in order, without zero-length holds', async () => {
+    const { body } = await get('/breathwork').expect(200);
+    const [calm, box] = body.data.practices;
+    expect(calm.pattern.phases).toEqual([
+      { type: 'inhale', seconds: 4 },
+      { type: 'hold', seconds: 2 },
+      { type: 'exhale', seconds: 6 },
+    ]);
+    expect(box.pattern.phases).toEqual([
+      { type: 'inhale', seconds: 4 },
+      { type: 'hold', seconds: 4 },
+      { type: 'exhale', seconds: 4 },
+      { type: 'hold', seconds: 4 },
+    ]);
+
+    const detail = await get(`/practices/${ids.calmBreath}`).expect(200);
+    expect(detail.body.data.pattern.phases).toEqual(calm.pattern.phases);
+  });
 });
 
 describe('GET /app/practices/:id/up-next', () => {

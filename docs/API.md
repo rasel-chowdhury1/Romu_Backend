@@ -35,10 +35,19 @@ Every list returns practices in this shape. Fields that don't apply to the type 
 Breathing `pattern`:
 
 ```json
-{ "inhaleSec": 4, "holdInSec": 2, "exhaleSec": 6, "holdOutSec": 0, "text": "4 · 2 · 6", "cyclesPerMinute": 5 }
+{
+  "inhaleSec": 4, "holdInSec": 2, "exhaleSec": 6, "holdOutSec": 0,
+  "text": "4 · 2 · 6",
+  "cyclesPerMinute": 5,
+  "phases": [
+    { "type": "inhale", "seconds": 4 },
+    { "type": "hold", "seconds": 2 },
+    { "type": "exhale", "seconds": 6 }
+  ]
+}
 ```
 
-`text` leaves out zero-length holds; `cyclesPerMinute` = 60 ÷ (sum of phases), one decimal.
+`text` and `phases` leave out zero-length holds; `phases` is the cycle in order (`type` is `inhale`, `hold` or `exhale`). `cyclesPerMinute` = 60 ÷ (sum of phases), one decimal.
 
 ### `GET /app/home`
 

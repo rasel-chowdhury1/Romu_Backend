@@ -21,19 +21,33 @@ export const toCategory = (c: CategoryDoc) => ({
   sortOrder: c.sortOrder,
 });
 
+export type BreathingPhase = { type: 'inhale' | 'hold' | 'exhale'; seconds: number };
+
+// The cycle in order, zero-length phases left out, for driving the animation.
+export const toBreathingPhases = (b: TBreathingPattern): BreathingPhase[] =>
+  (
+    [
+      { type: 'inhale', seconds: b.inhaleSec || 0 },
+      { type: 'hold', seconds: b.holdInSec || 0 },
+      { type: 'exhale', seconds: b.exhaleSec || 0 },
+      { type: 'hold', seconds: b.holdOutSec || 0 },
+    ] as BreathingPhase[]
+  ).filter((p) => p.seconds > 0);
+
 // Pattern text ("4 · 2 · 6") and cycles per minute are computed, not stored
 // (SPEC §2). Zero-length holds are left out of the text.
 export const toBreathingPattern = (b: TBreathingPattern) => {
-  const phases = [b.inhaleSec, b.holdInSec, b.exhaleSec, b.holdOutSec].map((s) => s || 0);
-  const cycleSeconds = phases.reduce((sum, s) => sum + s, 0);
+  const seconds = [b.inhaleSec, b.holdInSec, b.exhaleSec, b.holdOutSec].map((s) => s || 0);
+  const cycleSeconds = seconds.reduce((sum, s) => sum + s, 0);
 
   return {
-    inhaleSec: phases[0],
-    holdInSec: phases[1],
-    exhaleSec: phases[2],
-    holdOutSec: phases[3],
-    text: phases.filter((s) => s > 0).join(' · '),
+    inhaleSec: seconds[0],
+    holdInSec: seconds[1],
+    exhaleSec: seconds[2],
+    holdOutSec: seconds[3],
+    text: seconds.filter((s) => s > 0).join(' · '),
     cyclesPerMinute: cycleSeconds ? Math.round((60 / cycleSeconds) * 10) / 10 : null,
+    phases: toBreathingPhases(b),
   };
 };
 
