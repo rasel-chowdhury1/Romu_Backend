@@ -33,7 +33,20 @@ DATABASE_URL=mongodb://127.0.0.1:27018/romu?directConnection=true
 
 It listens on host port **27018** so it doesn't clash with a local `mongod` on 27017 (change it with `MONGO_PORT`). Data persists in the `mongo-data` volume; `docker compose down -v` wipes it.
 
-On boot the server connects to MongoDB and creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists.
+On boot the server connects to MongoDB, creates a default admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if none exists, and starts the scheduled jobs (hourly cleanup of email signups not verified within 48 h).
+
+### App auth in short
+
+| Endpoint | What it does |
+|---|---|
+| `POST /users/create` → `POST /users/create-user-verify-otp` | Email signup: creates an unverified user and emails a 6-digit code; verifying it signs the user in |
+| `POST /auth/login` | Email + password (verified users only) |
+| `POST /auth/social` | Apple / Google identity token; signs up, signs in or links by verified email |
+| `POST /auth/refresh` | `{ refreshToken }` → new access + refresh token (rotation; a reused token revokes all sessions) |
+| `POST /auth/logout` | Revokes the current session |
+| `DELETE /users/me` | `{ confirm: "DELETE" }`: deletes the account and its data |
+
+Sign-in endpoints accept `device` (`platform`, `model`, `osVersion`, `appVersion`, `pushToken`, and the `deviceId` returned earlier), `rememberMe` (90-day instead of 30-day refresh token) and `timezone`. Access tokens last 15 minutes.
 
 `GET /` serves a server monitoring page (CPU, error log, response times) behind HTTP Basic auth using `MONITOR_USERNAME` / `MONITOR_PASSWORD`.
 

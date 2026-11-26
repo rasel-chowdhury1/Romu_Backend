@@ -35,8 +35,12 @@ Each feature is `src/app/modules/<name>/` with **route → controller → servic
 Shared pieces:
 - **Validation:** `validateRequest` parses `{ body, files, file, cookies }`, so schemas are `z.object({ body: z.object({...}) })`. `params`/`query` are not validated. For multipart, the client sends JSON in a `data` field and `parseData()` swaps it into `req.body`.
 - **Errors:** `middleware/globalErrorhandler.ts` normalizes Zod, Mongoose (validation/cast/11000) and Multer errors plus `AppError` into `{ success:false, message, errorSources }`. `err` and `stack` are only included when `NODE_ENV=development`.
-- **Auth:** `auth(...roles)` reads `Authorization: Bearer` or a `token` header (via `getTokenFromRequest`), verifies the JWT, rejects blocked users, and sets `req.user` to the decoded payload (`userId`, `role`, …), not the user document.
+- **Auth:** `auth(...roles)` reads `Authorization: Bearer` or a `token` header (via `getTokenFromRequest`), verifies the 15-min access JWT, requires its session (`sid`) to be live in `auth_sessions`, rejects blocked users, and sets `req.user` to the decoded payload (`userId`, `role`, `sid`, …), not the user document.
+- **Sessions** (`authSession.service`): every sign-in path (login, signup verify, `POST /auth/social`) ends in `createSession(user, { device, rememberMe, timezone })`. Refresh tokens are opaque, stored hashed, rotated on `POST /auth/refresh` with reuse detection (rules in SCHEMA.md). To sign someone out, revoke sessions (`revokeSession` / `revokeAllSessions`); never rely on access-token expiry.
 - **Token purposes:** signup and password-reset tokens share the access secret and carry a `purpose` claim (`TOKEN_PURPOSE` in `utils/tokenManage.ts`). Every step checks it, and `auth()` rejects any token with a purpose. Keep this for any new OTP/token flow.
+- **Apple/Google:** `auth/socialAuth.verify.ts` verifies identity tokens (audiences from `APPLE_CLIENT_IDS` / `GOOGLE_CLIENT_IDS`); tests mock that module, never the network.
+- **Account deletion:** always `userService.deleteAccount` (one transaction, SCHEMA.md cascade). Add new user-owned collections to it. Scheduled jobs live in `src/app/jobs/` (node-cron, started by `server.ts`).
+- **Rate limits:** `utils/limiter.ts` (per IP, skipped when `NODE_ENV=test`). Put user input into email HTML only through `utils/escapeHtml.ts`.
 - **Lists:** `builder/QueryBuilder.ts`: `new QueryBuilder(Model.find(), req.query).search(fields).filter().sort().paginate().fields()`, then `.modelQuery` and `.countTotal()` for `meta`.
 - **Models:** one folder per collection in SCHEMA.md (`x.model.ts` / `x.interface.ts` / `x.constants.ts`), each with an explicit `collection` name; enums live in constants. `User.password` (and `Admin.password`) is `select:false` and hashed in `pre('save')`, so set it on a document and `save()`, never via `updateOne`. Accounts are hard-deleted (no `isDeleted`). New models go in `tests/helpers/models.ts` so index tests cover them.
 - **Verification codes:** `otp.service` issues, verifies and consumes hashed 6-digit codes (`verification_codes`, 5 attempts, 20 s resend cooldown). Signup creates an unverified user; login needs `emailVerifiedAt`.
@@ -49,7 +53,8 @@ Shared pieces:
 - `server.ts` once contained an injected backdoor (base64 URL → fetch → `eval`). Treat any `eval`, `new Function`, decoded URLs or fetch-then-execute code as malicious, and flag it.
 - Credentials from the pre-git `.env` should be treated as leaked and rotated.
 
-## Known issues (fix during the spec rewrite)
-- There is no refresh-token storage or revocation yet (the `auth_sessions` model exists; services don't use it).
-- The 48 h cleanup job for unverified users (SCHEMA.md) isn't built yet.
+## Known issues
+- Admins still sign in as `User` documents with `role: 'admin'` through the app auth; the `Admin` model (seeded) and its sessions aren't wired up yet.
+- Rate limits are per IP: behind a reverse proxy, set Express `trust proxy` or everyone shares one bucket. The global limit (100 / 15 min) may be too low for real app traffic.
+- Apple sign-in doesn't check a `nonce` yet (needs the app to send one).
 - `mailSender.ts` hardcodes the GoDaddy SMTP host.
