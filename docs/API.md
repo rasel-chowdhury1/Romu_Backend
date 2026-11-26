@@ -447,7 +447,34 @@ Multipart, one file per request; each returns the practice detail. The old file 
 | `PUT /admin/practices/:id/cover` (meditation) | `cover` | JPG / PNG ≥ 1200×1500, ≤ 15 MB → stored as a 1200×1500 (4:5) JPEG under `public/covers` | 400, 413 |
 | `PUT /admin/practices/:id/icon` (breathing) | `icon` | SVG (sanitized; square `viewBox`) or square PNG ≥ 96 px, ≤ 1 MB → `public/breathing-icons` | 400, 413 |
 
-### Audit log
+## Categories (`/admin/categories`)
+
+Category JSON:
+
+```json
+{
+  "id": "…", "name": "For sleep", "description": "For evenings, winding down and easier rest",
+  "slug": "for-sleep", "iconUrl": "…", "color": "#E3EEEA", "sortOrder": 2,
+  "sessions": { "published": 7, "draft": 0, "total": 7 }, "updatedAt": "…"
+}
+```
+
+`sessions` counts live practices (not soft-deleted) for "8 sessions" and "5 published · 1 draft".
+
+| Endpoint | Body | Notes |
+|---|---|---|
+| `GET /admin/categories` | | Library order (`sortOrder`, then name) |
+| `GET /admin/categories/:id` | | |
+| `POST /admin/categories` | `{ name, description?, color?, sortOrder? }` | 201. `name` 1–20, `description` ≤ 60, `color` `#RRGGBB`. The slug comes from the name (`For sleep` → `for-sleep`, accents dropped) and gets `-2`, `-3`… if taken. Without `sortOrder` it goes last |
+| `PATCH /admin/categories/:id` | any of the above | Renaming regenerates the slug (links to the old slug stop working) |
+| `PUT /admin/categories/:id/icon` | multipart `icon` | SVG (sanitized, square) or square PNG ≥ 96 px, ≤ 1 MB → `public/categories`; the old icon is deleted |
+| `DELETE /admin/categories/:id/icon` | | "Remove": clears the icon and deletes the file |
+| `DELETE /admin/categories/:id` | | **409** while any practice uses it, including soft-deleted ones ("Move them to another category first") |
+| `POST /admin/categories/:id/move-and-delete` | `{ "targetCategoryId": "…" }` | In one transaction: every practice of this category (soft-deleted ones too) moves to the target, then the category is deleted. Returns `{ movedCount, target: <category> }`. 400 if the target is this category or doesn't exist. Audit: `moved_category` per practice and `deleted` for the category |
+
+A category appears in the app Library only once it has a published practice.
+
+## Audit log
 
 Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId`, `action`, `changes` as `{ field: { from, to } }`), one per kind of change:
 
@@ -464,6 +491,6 @@ Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId
 | `deleted` | soft delete (single or bulk), category deleted |
 | `user_blocked` / `user_unblocked` | `/admin/users/:id/status` |
 
-## Rate limits
+# Rate limits
 
 Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit, admin forgot-password shares the forgot-password limit and admin reset-password the OTP-verify limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.

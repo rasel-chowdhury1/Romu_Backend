@@ -195,7 +195,8 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | createdAt / updatedAt | timestamps | | | |
 
 **Indexes:** `{ slug: 1 }` unique; `{ sortOrder: 1 }`.
-**On delete: RESTRICT.** Refuse (409) while any practice, including soft-deleted ones, has `meditation.categoryId` = this id. "Move sessions & delete": ⚛ `practices.updateMany` to the target category, then delete, then write `audit_logs` (`moved_category`, `deleted`).
+**Slug:** regenerated from the name on create and rename (NFKD, accents dropped, `-2`, `-3`… when taken).
+**On delete: RESTRICT.** Refuse (409) while any practice, including soft-deleted ones, has `meditation.categoryId` = this id. "Move sessions & delete": ⚛ `practices.updateMany` to the target category, then delete, then write `audit_logs` (`moved_category` per moved practice, `deleted` for the category).
 **Library rule:** a category is shown only once it has a published practice. That's a query filter, not a stored field.
 
 ### Practice — `practices`
