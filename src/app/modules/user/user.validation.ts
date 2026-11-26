@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { LANGUAGES, ONBOARDING_GOALS } from './user.constants';
 
 const isIanaTimezone = (tz: string) => {
@@ -19,7 +20,7 @@ export const languageSchema = z.enum(LANGUAGES);
 
 // SPEC §8: 8+ characters, at least one number and one capital letter.
 export const passwordSchema = z
-  .string({ required_error: 'Password is required' })
+  .string(requiredError('Password is required'))
   .min(8, { message: 'Password must be at least 8 characters long' })
   .max(128)
   .regex(/\d/, { message: 'Password must contain a number' })
@@ -46,9 +47,8 @@ const onboardingGoalSchema = z.object({
 
 const deleteAccountSchema = z.object({
   body: z.object({
-    confirm: z.literal('DELETE', {
-      errorMap: () => ({ message: 'Type DELETE to confirm' }),
-    }),
+    // Every failure (missing, wrong text) gets the same message.
+    confirm: z.literal('DELETE', { error: () => 'Type DELETE to confirm' }),
   }),
 });
 

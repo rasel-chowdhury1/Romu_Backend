@@ -1,16 +1,13 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { clientContextShape } from '../authSession/authSession.validation';
 import { passwordSchema } from '../user/user.validation';
 import { SOCIAL_PROVIDERS } from '../user/user.constants';
 
 const loginZodValidationSchema = z.object({
   body: z.object({
-    email: z.string({
-      required_error: 'Email is required!',
-    }),
-    password: z.string({
-      required_error: 'Password is required!',
-    }),
+    email: z.string(requiredError('Email is required!')),
+    password: z.string(requiredError('Password is required!')),
     ...clientContextShape,
   }),
 });
@@ -18,7 +15,7 @@ const loginZodValidationSchema = z.object({
 const socialSignInSchema = z.object({
   body: z.object({
     provider: z.enum(SOCIAL_PROVIDERS),
-    idToken: z.string({ required_error: 'idToken is required!' }).min(1),
+    idToken: z.string(requiredError('idToken is required!')).min(1),
     // Apple sends the name to the app only on the first sign-in.
     name: z.string().max(100).optional(),
     // Apple: the raw nonce the app generated for this sign-in
@@ -29,33 +26,25 @@ const socialSignInSchema = z.object({
 
 const forgetPasswordValidationSchemaByEmail = z.object({
   body: z.object({
-    email: z.string({
-      required_error: 'Email is required!',
-    }),
+    email: z.string(requiredError('Email is required!')),
   }),
 });
 
 const forgetPasswordValidationSchemaByNumber = z.object({
   body: z.object({
-    phoneNumber: z.string({
-      required_error: 'phoneNumber is required!',
-    }),
+    phoneNumber: z.string(requiredError('phoneNumber is required!')),
   }),
 });
 
 const otpMatchValidationSchema = z.object({
   body: z.object({
-    otp: z.string({
-      required_error: 'Otp is required!',
-    }),
+    otp: z.string(requiredError('Otp is required!')),
   }),
 });
 const resetPasswordValidationSchema = z.object({
   body: z.object({
     newPassword: passwordSchema,
-    confirmPassword: z.string({
-      required_error: 'New Password is required!',
-    }),
+    confirmPassword: z.string(requiredError('New Password is required!')),
   }),
 });
 

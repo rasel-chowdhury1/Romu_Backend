@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { adminEmailSchema, adminPasswordSchema } from '../adminAuth/adminAuth.validation';
 
 const updateProfileSchema = z.object({
@@ -17,7 +18,7 @@ const updateProfileSchema = z.object({
 const changePasswordSchema = z.object({
   body: z
     .object({
-      currentPassword: z.string({ required_error: 'Current password is required' }).min(1).max(128),
+      currentPassword: z.string(requiredError('Current password is required')).min(1).max(128),
       newPassword: adminPasswordSchema,
     })
     .strict(),

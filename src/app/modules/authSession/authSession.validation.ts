@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { deviceInfoSchema } from '../userDevice/userDevice.validation';
 import { timezoneSchema } from '../user/user.validation';
 
@@ -13,7 +14,7 @@ export const clientContextShape = {
 
 const refreshSchema = z.object({
   body: z.object({
-    refreshToken: z.string({ required_error: 'Refresh token is required!' }).min(1),
+    refreshToken: z.string(requiredError('Refresh token is required!')).min(1),
     timezone: timezoneSchema.optional(),
   }),
 });

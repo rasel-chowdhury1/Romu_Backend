@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { languageSchema, passwordSchema } from '../user/user.validation';
 import { TIME_OF_DAY_REGEX } from '../user/user.constants';
 
@@ -18,7 +19,7 @@ const emailVerifySchema = z.object({
 
 const changePasswordSchema = z.object({
   body: z.object({
-    oldPassword: z.string({ required_error: 'Current password is required' }),
+    oldPassword: z.string(requiredError('Current password is required')),
     newPassword: passwordSchema,
   }),
 });

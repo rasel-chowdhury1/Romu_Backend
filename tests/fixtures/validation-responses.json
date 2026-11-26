@@ -1,0 +1,343 @@
+{
+  "signup: missing fields": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "email",
+          "message": "Required"
+        },
+        {
+          "path": "password",
+          "message": "Password is required"
+        }
+      ]
+    }
+  },
+  "signup: bad email and weak password": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "email",
+          "message": "Invalid email format"
+        },
+        {
+          "path": "password",
+          "message": "Password must be at least 8 characters long"
+        },
+        {
+          "path": "password",
+          "message": "Password must contain a number"
+        },
+        {
+          "path": "password",
+          "message": "Password must contain a capital letter"
+        }
+      ]
+    }
+  },
+  "login: wrong types": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "email",
+          "message": "Expected string, received number"
+        },
+        {
+          "path": "password",
+          "message": "Expected string, received boolean"
+        }
+      ]
+    }
+  },
+  "refresh: missing token": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "refreshToken",
+          "message": "Refresh token is required!"
+        }
+      ]
+    }
+  },
+  "contact form: empty": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "name",
+          "message": "Name is required"
+        },
+        {
+          "path": "email",
+          "message": "Email is required"
+        },
+        {
+          "path": "phone",
+          "message": "Phone is required"
+        },
+        {
+          "path": "message",
+          "message": "Message is required"
+        }
+      ]
+    }
+  },
+  "help: unknown language": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "lang",
+          "message": "Invalid enum value. Expected 'en' | 'lt', received 'de'"
+        }
+      ]
+    }
+  },
+  "legal: unknown type": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "type",
+          "message": "Invalid enum value. Expected 'privacy' | 'terms', received 'cookies'"
+        }
+      ]
+    }
+  },
+  "preferences: bad time and unknown key": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "reminderTime",
+          "message": "reminderTime must be 'HH:mm' (24h)"
+        },
+        {
+          "path": "body",
+          "message": "Unrecognized key(s) in object: 'other'"
+        }
+      ]
+    }
+  },
+  "preferences: empty body": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "body",
+          "message": "Nothing to update"
+        }
+      ]
+    }
+  },
+  "session start: missing fields": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "clientSessionId",
+          "message": "Required"
+        },
+        {
+          "path": "practiceId",
+          "message": "Required"
+        }
+      ]
+    }
+  },
+  "onboarding: unknown goal": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "goal",
+          "message": "Invalid enum value. Expected 'anxiety' | 'panic' | 'racing_thoughts' | 'anger_tension' | 'sleep' | 'breathwork' | 'browse', received 'flying'"
+        }
+      ]
+    }
+  },
+  "delete account: wrong confirmation": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "confirm",
+          "message": "Type DELETE to confirm"
+        }
+      ]
+    }
+  },
+  "practice detail: bad id": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "id",
+          "message": "Invalid id"
+        }
+      ]
+    }
+  },
+  "admin login: missing password": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "email",
+          "message": "Invalid email"
+        },
+        {
+          "path": "password",
+          "message": "Password is required"
+        }
+      ]
+    }
+  },
+  "admin settings: nothing to update": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "body",
+          "message": "Nothing to update"
+        }
+      ]
+    }
+  },
+  "practice create: unknown type": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "type",
+          "message": "Invalid discriminator value. Expected 'meditation' | 'breathing'"
+        }
+      ]
+    }
+  },
+  "practice create: breathing rules": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "title",
+          "message": "Title is required"
+        },
+        {
+          "path": "inhaleSec",
+          "message": "Number must be greater than or equal to 1"
+        },
+        {
+          "path": "exhaleSec",
+          "message": "Expected number, received string"
+        },
+        {
+          "path": "body",
+          "message": "Unrecognized key(s) in object: 'extra'"
+        }
+      ]
+    }
+  },
+  "practice list: bad status": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "status",
+          "message": "Invalid enum value. Expected 'all' | 'published' | 'draft', received 'archived'"
+        },
+        {
+          "path": "page",
+          "message": "Number must be greater than or equal to 1"
+        }
+      ]
+    }
+  },
+  "practice edit: bad id": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "id",
+          "message": "Invalid id"
+        }
+      ]
+    }
+  },
+  "bulk: empty ids": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "action",
+          "message": "Invalid enum value. Expected 'publish' | 'unpublish' | 'delete', received 'archive'"
+        },
+        {
+          "path": "ids",
+          "message": "Array must contain at least 1 element(s)"
+        }
+      ]
+    }
+  },
+  "category: too long, bad colour": {
+    "status": 400,
+    "body": {
+      "success": false,
+      "message": "Validation Error",
+      "errorSources": [
+        {
+          "path": "name",
+          "message": "String must contain at most 20 character(s)"
+        },
+        {
+          "path": "color",
+          "message": "Colour must look like #E3EEEA"
+        }
+      ]
+    }
+  }
+}

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { requiredError } from '../../utils/zodMessages';
 import { clientContextShape } from '../authSession/authSession.validation';
 
 const otpCode = z
-  .string({ required_error: 'otp is required' })
+  .string(requiredError('otp is required'))
   .regex(/^\d{6}$/, { message: 'otp must be exactly 6 digits' });
 
 const verifyOtpZodSchema = z.object({
