@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import config from '../config'
+import { logger } from './logger'
 
 
 
@@ -21,7 +22,6 @@ export const sendEmail = async (to: string, subject: string, html: string) => {
   });
 
   try {
-    console.log('mail send started =>>>> ');
     await transporter.sendMail({
       from: `"${config.project_name}" <${config.nodemailer_host_email}>`,
       to,
@@ -29,9 +29,8 @@ export const sendEmail = async (to: string, subject: string, html: string) => {
       text: '',
       html,
     });
-    console.log('mail sent successfully');
   } catch (error) {
-    console.error('send mail error:', error);
+    logger.error(`Email to ${to} failed: ${(error as Error).message}`);
   }
 };
 

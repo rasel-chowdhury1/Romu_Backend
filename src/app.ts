@@ -1,11 +1,6 @@
-/* eslint-disable no-undef */
-/* eslint-disable no-unused-vars */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express, { Application, Request, Response, NextFunction } from 'express';
-import rateLimit from 'express-rate-limit';
+import express, { Application, Request, Response } from 'express';
 
 import router from './app/routes';
 import notFound from './app/middleware/notfound';
@@ -13,8 +8,6 @@ import globalErrorHandler from './app/middleware/globalErrorhandler';
 import serverHomePage from './app/helpers/serverHomePage';
 import monitorAuth from './app/middleware/monitorAuth';
 import { logErrorHandler, logHttpRequests } from './app/utils/logger';
-import path from 'path';
-import fs from 'fs';
 import { limiter } from './app/utils/limiter';
 import config from './app/config';
 import mongoose from 'mongoose';

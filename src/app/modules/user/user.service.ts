@@ -6,6 +6,7 @@ import { otpServices } from '../otp/otp.service'
 import { otpSendEmail, sendWelcomeEmail } from '../../utils/eamilNotifiacation'
 import { createToken, TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage'
 import { USER_STATUS, UserStatus } from './user.constants'
+import { logger } from '../../utils/logger'
 import { auditLogService } from '../auditLog/auditLog.service'
 import { AUDIT_ACTION } from '../auditLog/auditLog.constants'
 import { TUserCreate } from './user.interface'
@@ -141,7 +142,7 @@ const otpVerifyAndCreateUser = async ({
     sentTo: user.email,
     name: user.name || '',
   }).catch((err) => {
-    console.error('Welcome email failed:', err);
+    logger.error(`Welcome email failed: ${(err as Error).message}`);
   });
 
   const { accessToken, refreshToken, deviceId } = await authSessionService.createSession(

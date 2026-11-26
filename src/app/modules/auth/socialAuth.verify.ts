@@ -73,7 +73,6 @@ export const verifyAppleIdToken = async (
 
 // Google sign-in doesn't use a nonce here; the parameter keeps the same
 // signature as the Apple verifier.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const verifyGoogleIdToken = async (idToken: string, _nonce?: string): Promise<TVerifiedIdentity> => {
   if (!config.google_client_ids.length) throw notConfigured('Google');
 

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { logger } from "./logger";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
 
@@ -11,7 +12,7 @@ export const deleteFile = (relativePath: string) => {
 
     const filePath = path.resolve(path.join(process.cwd(), "public", relativePath));
     if (!filePath.startsWith(UPLOADS_ROOT + path.sep)) {
-      console.warn(`Refused to delete a file outside public/uploads: ${relativePath}`);
+      logger.warn(`Refused to delete a file outside public/uploads: ${relativePath}`);
       return;
     }
 
@@ -19,6 +20,6 @@ export const deleteFile = (relativePath: string) => {
       fs.unlinkSync(filePath);
     }
   } catch (err) {
-    console.error(`Failed to delete file ${relativePath}:`, err);
+    logger.error(`Failed to delete file ${relativePath}: ${(err as Error).message}`);
   }
 };

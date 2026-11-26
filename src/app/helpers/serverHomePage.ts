@@ -3,6 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { logger } from '../utils/logger';
 import osUtils from 'os-utils';
 import dotenv from 'dotenv';
 dotenv.config();
@@ -56,12 +57,12 @@ function readLogFile(): {
           });
         }
       } catch (err) {
-        console.error('Error parsing response time log entry:', err);
+        logger.warn(`Unreadable response time log entry: ${(err as Error).message}`);
       }
     });
 
   } catch (err) {
-    console.error('Error reading response time log file:', err);
+    logger.warn(`Cannot read the response time log: ${(err as Error).message}`);
   }
 
   try {
@@ -81,11 +82,11 @@ function readLogFile(): {
           });
         }
       } catch (err) {
-        console.error('Error parsing error log entry:', err);
+        logger.warn(`Unreadable error log entry: ${(err as Error).message}`);
       }
     });
   } catch (err) {
-    console.error('Error reading error log file:', err);
+    logger.warn(`Cannot read the error log: ${(err as Error).message}`);
   }
 
   return {

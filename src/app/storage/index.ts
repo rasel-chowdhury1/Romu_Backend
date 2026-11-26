@@ -1,6 +1,7 @@
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import config from '../config';
+import { logger } from '../utils/logger';
 import { deleteFile } from '../utils/deleteFile';
 import { StorageService } from './storage.interface';
 import { LocalStorage } from './localStorage';
@@ -66,7 +67,7 @@ export const deleteMedia = async (value?: string | null) => {
     if (isStorageKey(value)) await getStorage().delete(value);
     else deleteFile(value); // legacy local path; guarded to public/uploads
   } catch (err) {
-    console.error(`Failed to delete media ${value}:`, (err as Error).message);
+    logger.error(`Failed to delete media ${value}: ${(err as Error).message}`);
   }
 };
 

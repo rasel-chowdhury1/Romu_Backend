@@ -15,7 +15,8 @@ export const TOKEN_PURPOSE = {
 interface CreateTokenParams {
   payload: JwtPayload;
   access_secret: Secret;
-  expity_time: any;
+  // Seconds or a duration string such as '15m' (often from env)
+  expity_time: string | number;
 }
 
 // interface CreateTokenParams {
@@ -35,7 +36,8 @@ const createToken = ({
   expity_time,
 }: CreateTokenParams): string => {
   const token = jwt.sign(payload, access_secret, {
-    expiresIn: expity_time,
+    // jsonwebtoken types only accept literal durations; env strings are checked at runtime.
+    expiresIn: expity_time as jwt.SignOptions['expiresIn'],
   });
 
   return token;

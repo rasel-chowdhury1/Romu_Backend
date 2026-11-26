@@ -159,7 +159,7 @@ export const logHttpRequests = (
 
 
 // Error handler middleware to log errors in JSONL format in app.log
-export const logErrorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
+export const logErrorHandler = (err: Error, req: Request, res: Response, next: NextFunction) => {
 
   errorLineLogger.error({
     timestamp: new Date().toISOString(),

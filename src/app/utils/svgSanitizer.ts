@@ -58,7 +58,7 @@ purify.addHook('uponSanitizeElement', (node, data) => {
 export class InvalidSvgError extends Error {}
 
 export const looksLikeSvg = (buf: Buffer) => {
-  const head = buf.subarray(0, 2048).toString('utf8').replace(/^﻿/, '');
+  const head = buf.subarray(0, 2048).toString('utf8').replace(/^\uFEFF/, '');
   const withoutPrologue = head
     .replace(/<\?xml[\s\S]*?\?>/gi, '')
     .replace(/<!--[\s\S]*?-->/g, '')

@@ -1,6 +1,7 @@
 
 
-import mongoose, { FilterQuery, Query } from 'mongoose';
+import { FilterQuery, Query } from 'mongoose';
+import { escapeRegex } from '../utils/escapeRegex';
 
 class QueryBuilder<T> {
   public modelQuery: Query<T[], T>;
@@ -32,14 +33,16 @@ class QueryBuilder<T> {
   // }
 
   search(searchableFields: string[]) {
-    const searchTerm = this.query.searchTerm || this.query.search;
+    // Always a literal string: no regex syntax, no query objects from qs.
+    const rawTerm = this.query.searchTerm || this.query.search;
+    const searchTerm = typeof rawTerm === 'string' && rawTerm.trim() ? escapeRegex(rawTerm.trim()) : '';
 
     // Determine if user passed field-specific query
     const specificFieldsQuery = Object.keys(this.query).filter(
       (key) => !['search', 'searchTerm', 'sort', 'page', 'limit', 'fields'].includes(key)
     );
 
-    const filters: any[] = [];
+    const filters: Record<string, unknown>[] = [];
 
     // Add searchTerm across all searchable fields
     if (searchTerm) {
@@ -54,7 +57,7 @@ class QueryBuilder<T> {
     if (specificFieldsQuery.length) {
       specificFieldsQuery.forEach((key) => {
 
-        const value = String(this.query[key]); // convert to string
+        const value = escapeRegex(String(this.query[key]));
 
         if(value) {
           filters.push({ [key]: { $regex: value, $options: 'i' } });
@@ -63,7 +66,7 @@ class QueryBuilder<T> {
     }
     // Apply combined filters
     if (filters.length) {
-      this.modelQuery = this.modelQuery.find({ $and: filters });
+      this.modelQuery = this.modelQuery.find({ $and: filters } as FilterQuery<T>);
     }
 
 
@@ -104,10 +107,10 @@ class QueryBuilder<T> {
   excludeFields.forEach((el) => delete queryObj[el]);
 
 
-  const filters: any = {};
+  const filters: Record<string, unknown> = {};
 
   Object.keys(queryObj).forEach((key) => {
-    filters[key] = { $regex: String(queryObj[key]), $options: 'i' };
+    filters[key] = { $regex: escapeRegex(String(queryObj[key])), $options: 'i' };
   });
 
 
