@@ -6,6 +6,7 @@ REST API for the Romù meditation and breathwork app and its Content Studio admi
 - **Mongo schema (collections, fields, indexes, delete rules):** [docs/SCHEMA.md](docs/SCHEMA.md)
 - **Designs:** [docs/designs/](docs/designs/) (`Romu_App.pdf`, `Romu_Dashboard.pdf`)
 - **API (app content endpoints, card shape, rate limits):** [docs/API.md](docs/API.md)
+- **Billing (App Store / Play setup, webhooks, sandbox testing):** [docs/BILLING.md](docs/BILLING.md)
 - **Conventions for contributors and Claude Code:** [CLAUDE.md](CLAUDE.md)
 
 ## Stack
@@ -45,7 +46,7 @@ On boot the server connects to MongoDB, creates the owner Content Studio admin f
 | `POST /auth/social` | Apple / Google identity token; signs up, signs in or links by verified email |
 | `POST /auth/refresh` | `{ refreshToken }` → new access + refresh token (rotation; a reused token revokes all sessions) |
 | `POST /auth/logout` | Revokes the current session |
-| `DELETE /users/me` | `{ confirm: "DELETE" }`: deletes the account and its data |
+| `DELETE /users/me` | `{ confirm: "DELETE" }`: deletes the account and its data (warns if a store subscription is still renewing) |
 
 Sign-in endpoints accept `device` (`platform`, `model`, `osVersion`, `appVersion`, `pushToken`, and the `deviceId` returned earlier), `rememberMe` (90-day instead of 30-day refresh token) and `timezone`. Access tokens last 15 minutes.
 
@@ -116,6 +117,8 @@ With CloudFront in front, use Origin Access Control instead of a public policy a
 |---|---|---|
 | `unverified-user-cleanup` | hourly at :15 | deletes email signups not verified within 48 h (full account cascade) |
 | `abandoned-sessions` | hourly at :45 | marks practice sessions still `started` after 24 h as `abandoned` |
+| `store-notification-retry` | every 10 min | reprocesses Apple/Google notifications that failed (see docs/BILLING.md) |
+| `google-voided-purchases` | daily at 03:30 | records Google refunds from the Voided Purchases API |
 
 **Several instances are safe.** Every instance schedules every job, but each tick first claims a lock in the `job_locks` collection: a document whose `_id` is `<job>:<scheduled minute>` (e.g. `abandoned-sessions:2026-11-26T10:45:00.000Z`). The `_id` is unique, so exactly one instance's insert succeeds and runs the job; the others get a duplicate-key error and skip that tick. Locks are not released after the run, so an instance whose clock is a few seconds late can't run the same tick again; a TTL index on `expiresAt` deletes them after 6 hours. Instances need clocks within a minute of each other (NTP; standard on EC2/ECS and any VPS).
 

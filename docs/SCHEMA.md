@@ -300,7 +300,9 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | createdAt / updatedAt | timestamps | | | |
 
 **Indexes:** `{ originalTransactionId: 1 }` unique; `{ userId: 1, status: 1 }` (SPEC §8).
-**Premium** = a subscription with status in `trial, active, cancelled, grace_period` and `currentPeriodEnd > now`.
+**Premium** = a subscription with status in `trial, active, cancelled, grace_period` and `currentPeriodEnd > now` (sandbox included; sandbox is only kept out of earnings).
+**Status mapping** from the store's current state: see docs/BILLING.md. A trial with auto-renew off stays `trial`; Apple billing retry / Google on hold and paused map to `expired`.
+**Linking:** `userId` comes from the purchase's `appAccountToken` = `users.appAccountToken`. A purchase whose token belongs to another live user is never linked to the requester.
 **Writes:** only the receipt-validation endpoint and the store-notification processor. There are no admin write endpoints (SPEC §8).
 **On delete:** never deleted. Payments reference it (RESTRICT).
 
@@ -342,7 +344,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | createdAt | timestamp (no updatedAt) | | | |
 
 **Indexes:** `{ notificationId: 1 }` unique (idempotency); `{ processedAt: 1, createdAt: 1 }` (retry job).
-**Processing:** insert first (a duplicate means it was already received). Then ⚛ update `subscriptions` + insert `payments` + set `processedAt`.
+**Processing:** insert first (a duplicate means it was already received). Then re-read the subscription from the store and ⚛ update `subscriptions` + insert `payments`; set `processedAt`. Failures keep `error`; a job retries every 10 min (max 10 attempts). Google voided purchases found by the daily job are stored as `voided:<orderId>`.
 **On delete:** never deleted. No references.
 
 ---

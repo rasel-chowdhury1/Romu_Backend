@@ -120,7 +120,7 @@ For a meditation, the next practice in its category's list (newest first, wrappi
 
 ### Premium gating
 
-`GET /app/practices/:id` (the only response with audio) goes through `requirePremium`. It is **off** unless `ENFORCE_PREMIUM=true`, because which content is free is still open (SPEC §10). When on, users without a live subscription (status trial/active/cancelled/grace_period and `currentPeriodEnd` in the future) get 403.
+`GET /app/practices/:id` (the only response with audio) goes through `requirePremium`. It is **off** unless `ENFORCE_PREMIUM=true`, because which content is free is still open (SPEC §10). When on, users without a live subscription (status trial/active/cancelled/grace_period and `currentPeriodEnd` in the future, sandbox purchases included) get 403.
 
 ## Sessions (`/app/sessions`)
 
@@ -207,7 +207,7 @@ App users only.
   "language": "en",
   "memberSince": "2026-03-12T…",
   "stats": { "currentStreak": 8, "bestStreak": 12, "totalSessions": 36, "totalMinutes": 428 },
-  "subscription": null  // until billing: { plan, store, status, autoRenew, trialEndsAt, currentPeriodEnd, startedAt }
+  "subscription": null  // or the live subscription summary (see Billing)
 }
 ```
 
@@ -255,6 +255,70 @@ App users only.
 ### `PATCH /app/devices/:deviceId`
 
 `deviceId` is the id returned by sign-in. Body: any of `{ "pushToken": "…" | null, "appVersion": "1.2.0", "osVersion": "19.2", "timezone": "Europe/Vilnius" }`. Send it whenever the push token changes. A push token belongs to one device only: sending a token another account registered moves it here. `pushToken: null` stops pushes to this device. `timezone` updates the user's timezone (streaks, reminders). Another user's device: 404.
+
+## Billing (`/app/billing`)
+
+In-app purchases through Apple and Google; setup, app requirements and testing are in [BILLING.md](BILLING.md). All endpoints need an app user.
+
+### `GET /app/billing/config`
+
+```json
+{
+  "currency": "EUR", "trialDays": 7,
+  "appAccountToken": "7d9c3d0e-4a8e-4bde-9b3a-2f0f3a1c9b11",
+  "plans": [
+    { "plan": "monthly", "price": 11.99, "period": "month",
+      "apple": { "productId": "romu_monthly" },
+      "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" } },
+    { "plan": "yearly", "price": 59.99, "period": "year", "pricePerMonth": 5, "savePercent": 58, "apple": { … }, "google": { … } }
+  ]
+}
+```
+
+`appAccountToken` is created on the first call and never changes. Pass it with every purchase: StoreKit 2 `.appAccountToken(UUID)`, Play Billing `setObfuscatedAccountId`. Prices here are display prices; the stores charge their own.
+
+### `POST /app/billing/verify`
+
+`{ "store": "apple", "signedTransaction": "<Transaction.jwsRepresentation>" }` or `{ "store": "google", "purchaseToken": "…", "productId": "romu_monthly" }` → `{ "pending": false, "subscription": <summary> }`.
+
+- The backend verifies the purchase with the store and stores the store's current state. Google purchases are acknowledged.
+- **202** `{ "pending": true }`: a Google purchase still waiting for payment. Send it again when it completes.
+- **400**: the signature doesn't verify, it's another app or an unknown product, or Google doesn't know the token.
+- **409**: the purchase was made from another Romù account, or without our `appAccountToken`.
+- **502 / 503**: the store couldn't be reached, or billing isn't configured.
+
+### `POST /app/billing/restore`
+
+`{ "store": "apple", "signedTransactions": ["…"] }` (at least one from `Transaction.currentEntitlements`, unless the account already has Apple purchases) or `{ "store": "google", "purchaseTokens": ["…"] }` → `{ "restored": 1, "skipped": [{ "id": "…", "reason": "other_account" | "not_linked" | "not_found" }], "subscription": <summary> }`. It re-reads every purchase the store knows for this customer and links the ones that are theirs.
+
+### `GET /app/billing/subscription`
+
+`{ "subscription": <summary> | null }`. Returns the live subscription, otherwise the most recent one (so the screen can say "Expired").
+
+Subscription summary (also `subscription` in `GET /app/profile`, which only shows a live one):
+
+```json
+{
+  "plan": "monthly", "status": "trial", "store": "apple", "isActive": true, "autoRenew": true,
+  "startedAt": "2026-03-12T…", "currentPeriodEnd": "2026-03-19T…",
+  "renewsAt": "2026-03-19T…",          // null when it won't renew
+  "endsAt": null,                       // set when cancelled / expired ("Cancels 4 Jan")
+  "trialEndsAt": "2026-03-19T…",
+  "trial": { "day": 5, "days": 7, "endsAt": "2026-03-19T…" },   // only while status = trial ("Day 5 of 7")
+  "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },  // last charge, else list price
+  "environment": "production",
+  "manageUrl": "https://apps.apple.com/account/subscriptions"
+}
+```
+
+`status`: `trial`, `active`, `cancelled` (auto-renew off, still premium until `currentPeriodEnd`), `grace_period`, `expired`, `refunded`. A trial with auto-renew off stays `trial` (`autoRenew: false`).
+
+### Store webhooks (no user auth)
+
+- `POST /api/v1/webhooks/apple`: App Store Server Notifications V2 `{ signedPayload }`.
+- `POST /api/v1/webhooks/google`: Pub/Sub push with a Google OIDC bearer token.
+
+Both store the notification and answer 200, then process it. Duplicates also get 200. 400 for an invalid signature or another app; 401 for a bad Pub/Sub token. See [BILLING.md](BILLING.md#webhook-urls).
 
 ## Help & legal
 
@@ -493,5 +557,7 @@ Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId
 | `user_blocked` / `user_unblocked` | `/admin/users/:id/status` |
 
 # Rate limits
+
+Store webhooks (`/api/v1/webhooks/*`) are not rate-limited (signature-authenticated, shared store IPs).
 
 Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit, admin forgot-password shares the forgot-password limit and admin reset-password the OTP-verify limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.
