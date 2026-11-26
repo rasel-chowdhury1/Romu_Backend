@@ -98,8 +98,9 @@ describe('list and edit', () => {
     const cat = await createCategory('For sleep');
     const svg = '<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg"><script>x()</script><path d="M0 0"/></svg>';
 
-    const first = await call('put', `/categories/${cat.id}/icon`).attach('icon', Buffer.from(svg), 'moon.svg').expect(200);
+    const first = await call('put', `/categories/${cat.id}/icon`).attach('icon', Buffer.from(svg), 'moon-icon.svg').expect(200);
     expect(first.body.data.iconUrl).toMatch(/\/media\/public\/categories\/[0-9a-f-]+\.svg$/);
+    expect(first.body.data.icon).toMatchObject({ fileName: 'moon-icon.svg', width: 96, height: 96, format: 'svg', sizeBytes: expect.any(Number) });
     const firstKey = (await Category.findById(cat.id))!.iconUrl;
     expect(fs.readFileSync(fileOf(firstKey), 'utf8')).not.toContain('script');
 
@@ -108,8 +109,13 @@ describe('list and edit', () => {
     const secondKey = (await Category.findById(cat.id))!.iconUrl;
     expect(fs.existsSync(fileOf(firstKey))).toBe(false);
 
+    const listed = await call('get', `/categories/${cat.id}`).expect(200);
+    expect(listed.body.data.icon).toMatchObject({ fileName: 'moon.png', width: 128, height: 128, format: 'png' });
+
     const removed = await call('delete', `/categories/${cat.id}/icon`).expect(200);
     expect(removed.body.data.iconUrl).toBeNull();
+    expect(removed.body.data.icon).toBeNull();
+    expect((await Category.findById(cat.id))!.toObject()).toMatchObject({ iconFileName: null, iconSizeBytes: null, iconWidth: null, iconHeight: null });
     expect(fs.existsSync(fileOf(secondKey))).toBe(false);
 
     await call('put', `/categories/${cat.id}/icon`).attach('icon', Buffer.from('<svg viewBox="0 0 96 48"></svg>'), 'wide.svg').expect(400);

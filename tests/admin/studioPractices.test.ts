@@ -368,10 +368,25 @@ describe('uploads', () => {
     const res = await call('put', `/practices/${id}/icon`).attach('icon', Buffer.from(svg), 'calm-down.svg').expect(200);
 
     expect(res.body.data.breathing.iconUrl).toMatch(/\/media\/public\/breathing-icons\/[0-9a-f-]+\.svg$/);
+    const storedKey = (await Practice.findById(id))!.imageUrl;
+    expect(res.body.data.breathing.icon).toEqual({
+      url: res.body.data.breathing.iconUrl,
+      fileName: 'calm-down.svg',
+      sizeBytes: fs.statSync(fileOf(storedKey)).size, // the sanitized file
+      width: 48,
+      height: 48,
+      format: 'svg',
+    });
     const stored = fs.readFileSync(fileOf((await Practice.findById(id))!.imageUrl), 'utf8');
     expect(stored).not.toMatch(/script|onload|alert/);
     expect(stored).toContain('<path d="M0 0h48v48z"');
-    expect(await actions(id)).toEqual(['created', 'icon_replaced']);
+    expect((await actions(id)).slice(0, 2)).toEqual(['created', 'icon_replaced']);
+
+    // A PNG replaces it; the detail view reports the new file.
+    const pngRes = await call('put', `/practices/${id}/icon`).attach('icon', await png(1024, 1024), 'Ramybė.png').expect(200);
+    expect(pngRes.body.data.breathing.icon).toMatchObject({ fileName: 'Ramybė.png', width: 512, height: 512, format: 'png' });
+    const detail = await call('get', `/practices/${id}`).expect(200);
+    expect(detail.body.data.breathing.icon).toEqual(pngRes.body.data.breathing.icon);
 
     await call('put', `/practices/${id}/icon`).attach('icon', await png(95, 95), 'tiny.png').expect(400);
     await call('put', `/practices/${id}/icon`).attach('icon', await png(200, 100), 'wide.png').expect(400);

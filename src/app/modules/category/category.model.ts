@@ -18,6 +18,11 @@ const categorySchema = new Schema<TCategory>(
     // Auto from name, e.g. "for-sleep"
     slug: { type: String, required: true, lowercase: true, trim: true },
     iconUrl: { type: String, default: '' },
+    // Icon file info for the Studio
+    iconFileName: { type: String, default: null },
+    iconSizeBytes: { type: Number, default: null, min: 0 },
+    iconWidth: { type: Number, default: null, min: 0 },
+    iconHeight: { type: Number, default: null, min: 0 },
     // Tile icon background
     color: { type: String, match: HEX_COLOR_REGEX },
     sortOrder: { type: Number, default: 0 },

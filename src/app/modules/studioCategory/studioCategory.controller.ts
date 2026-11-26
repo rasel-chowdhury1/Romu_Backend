@@ -24,7 +24,7 @@ const update = catchAsync(async (req: Request, res: Response) => {
 });
 
 const replaceIcon = catchAsync(async (req: Request, res: Response) => {
-  ok(res, 'Icon replaced', await studioCategoryService.setIcon(req.admin.adminId, req.params.id, req.file?.buffer ?? Buffer.alloc(0)));
+  ok(res, 'Icon replaced', await studioCategoryService.setIcon(req.admin.adminId, req.params.id, req.file));
 });
 
 const removeIcon = catchAsync(async (req: Request, res: Response) => {

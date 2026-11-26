@@ -42,6 +42,11 @@ const breathingSchema = new Schema<TBreathingDetails>(
     holdInSec: { type: Number, default: 0, min: 0, validate: integer },
     exhaleSec: { type: Number, required: true, min: 1, validate: integer },
     holdOutSec: { type: Number, default: 0, min: 0, validate: integer },
+    // Icon file info (the icon is the practice's imageUrl)
+    iconFileName: { type: String, default: null },
+    iconSizeBytes: { type: Number, default: null, min: 0 },
+    iconWidth: { type: Number, default: null, min: 0 },
+    iconHeight: { type: Number, default: null, min: 0 },
   },
   { _id: false },
 );

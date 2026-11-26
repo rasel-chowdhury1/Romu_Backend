@@ -1,7 +1,8 @@
 import httpStatus from 'http-status';
 import mongoose, { ClientSession, Types } from 'mongoose';
 import AppError from '../../error/AppError';
-import { InvalidImageError, processIcon } from '../../utils/image';
+import { EMPTY_ICON_INFO, iconInfoOf, InvalidImageError, processIcon, toIconJson } from '../../utils/image';
+import { displayFileName } from '../../utils/fileName';
 import { deleteMedia, MEDIA_FOLDERS, saveMedia, toPublicMediaUrl } from '../../storage';
 import { Category } from '../category/category.model';
 import { TCategory } from '../category/category.interface';
@@ -79,6 +80,8 @@ const toJson = (c: CategoryDoc, counts?: { published: number; draft: number; tot
   description: c.description,
   slug: c.slug,
   iconUrl: toPublicMediaUrl(c.iconUrl),
+  // { url, fileName, sizeBytes, width, height, format } or null
+  icon: toIconJson(c.iconUrl, c),
   color: c.color ?? null,
   sortOrder: c.sortOrder,
   // "8 sessions" / "5 published · 1 draft"
@@ -158,15 +161,18 @@ const update = async (adminId: string, id: string, input: CategoryInput) => {
   return getOne(id);
 };
 
-const setIcon = async (adminId: string, id: string, buffer: Buffer | null) => {
-  if (buffer !== null && !buffer?.length) throw badRequest('An icon file is required');
+// `file: null` removes the icon ("Remove").
+const setIcon = async (adminId: string, id: string, file: { buffer: Buffer; originalname?: string } | null | undefined) => {
+  if (file !== null && !file?.buffer?.length) throw badRequest('An icon file is required');
   if (!(await Category.exists({ _id: id }))) throw notFound();
 
   let key = '';
-  if (buffer) {
-    const processed = await processIcon(buffer).catch((err) => {
+  let info = EMPTY_ICON_INFO;
+  if (file) {
+    const processed = await processIcon(file.buffer).catch((err) => {
       throw err instanceof InvalidImageError ? badRequest(err.message) : err;
     });
+    info = iconInfoOf(processed, displayFileName(file.originalname, `icon.${processed.extension}`));
     key = await saveMedia(MEDIA_FOLDERS.categoryIcons, processed.extension, processed.body, processed.contentType);
   }
 
@@ -177,6 +183,7 @@ const setIcon = async (adminId: string, id: string, buffer: Buffer | null) => {
       if (!c) throw notFound();
       old = c.iconUrl;
       c.iconUrl = key;
+      Object.assign(c, info);
       await c.save({ session });
       await auditLogService.record(
         adminId,

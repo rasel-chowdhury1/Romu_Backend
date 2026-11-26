@@ -22,6 +22,11 @@ export interface TBreathingPattern {
 
 export interface TBreathingDetails extends TBreathingPattern {
   subtitle?: string;
+  // The icon itself is the practice's imageUrl; these describe it.
+  iconFileName?: string | null;
+  iconSizeBytes?: number | null;
+  iconWidth?: number | null;
+  iconHeight?: number | null;
 }
 
 export interface TPractice {

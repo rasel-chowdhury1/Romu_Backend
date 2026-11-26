@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { toPublicMediaUrl } from '../storage';
 import { detectImageType } from './imageType';
 import { looksLikeSvg, sanitizeSvg, InvalidSvgError } from './svgSanitizer';
 
@@ -48,8 +49,15 @@ const ICON_MAX_PX = 512;
 export const processIcon = async (buf: Buffer) => {
   if (looksLikeSvg(buf)) {
     try {
-      const { svg } = sanitizeSvg(buf);
-      return { body: Buffer.from(svg, 'utf8'), extension: 'svg', contentType: 'image/svg+xml' };
+      const { svg, width, height } = sanitizeSvg(buf);
+      // Intrinsic size from the viewBox (e.g. 48×48); vectors scale freely.
+      return {
+        body: Buffer.from(svg, 'utf8'),
+        extension: 'svg',
+        contentType: 'image/svg+xml',
+        width: Math.round(width),
+        height: Math.round(height),
+      };
     } catch (err) {
       if (err instanceof InvalidSvgError) throw new InvalidImageError(err.message);
       throw err;
@@ -64,10 +72,46 @@ export const processIcon = async (buf: Buffer) => {
     throw new InvalidImageError(`The icon must be at least ${ICON_MIN_PX}×${ICON_MIN_PX}`);
   }
 
-  const body = await sharp(buf)
-    .rotate()
-    .resize(Math.min(width, ICON_MAX_PX), Math.min(height, ICON_MAX_PX))
-    .png({ compressionLevel: 9 })
-    .toBuffer();
-  return { body, extension: 'png', contentType: 'image/png' };
+  const size = Math.min(width, ICON_MAX_PX);
+  const body = await sharp(buf).rotate().resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+  return { body, extension: 'png', contentType: 'image/png', width: size, height: size };
 };
+
+// Stored with an icon (breathing exercises, categories) for the Studio's
+// "calm-down.svg · SVG · 4 KB · 48×48" line.
+export interface TIconInfo {
+  iconFileName?: string | null;
+  iconSizeBytes?: number | null;
+  iconWidth?: number | null;
+  iconHeight?: number | null;
+}
+
+export const iconInfoOf = (
+  processed: { body: Buffer; width: number; height: number },
+  fileName: string,
+): Required<TIconInfo> => ({
+  iconFileName: fileName,
+  iconSizeBytes: processed.body.length,
+  iconWidth: processed.width,
+  iconHeight: processed.height,
+});
+
+export const EMPTY_ICON_INFO: Required<TIconInfo> = {
+  iconFileName: null,
+  iconSizeBytes: null,
+  iconWidth: null,
+  iconHeight: null,
+};
+
+// Studio JSON for an icon, or null when there is none.
+export const toIconJson = (key: string | undefined | null, info: TIconInfo) =>
+  key
+    ? {
+        url: toPublicMediaUrl(key),
+        fileName: info.iconFileName ?? null,
+        sizeBytes: info.iconSizeBytes ?? null,
+        width: info.iconWidth ?? null,
+        height: info.iconHeight ?? null,
+        format: key.endsWith('.svg') ? 'svg' : key.endsWith('.png') ? 'png' : null,
+      }
+    : null;

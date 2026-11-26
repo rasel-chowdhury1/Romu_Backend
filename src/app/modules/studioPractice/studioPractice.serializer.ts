@@ -1,4 +1,5 @@
 import { toPublicMediaUrl } from '../../storage';
+import { toIconJson } from '../../utils/image';
 import { BREATHING_LENGTH_MINUTES } from '../practice/practice.constants';
 import { CategoryMap, PracticeDoc, toBreathingPattern } from '../practice/practice.serializer';
 
@@ -84,6 +85,8 @@ export const toStudioDetail = (p: PracticeDoc, categories: CategoryMap, audioPre
         pattern: toBreathingPattern(p.breathing),
         sessionLengthsMinutes: [...BREATHING_LENGTH_MINUTES],
         iconUrl: toPublicMediaUrl(p.imageUrl),
+        // { url, fileName, sizeBytes, width, height, format } or null
+        icon: toIconJson(p.imageUrl, p.breathing),
       }
     : null,
 });

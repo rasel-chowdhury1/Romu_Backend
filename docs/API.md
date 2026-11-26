@@ -400,7 +400,7 @@ Everything the edit screen needs, including **Created / Updated / Plays** (`crea
 }
 ```
 
-For breathing, `meditation` is null and `breathing` is `{ subtitle, pattern, sessionLengthsMinutes, iconUrl }`. `audio` is null until a file is uploaded. `previewUrl` is signed for 15 minutes regardless of any subscription.
+For breathing, `meditation` is null and `breathing` is `{ subtitle, pattern, sessionLengthsMinutes, iconUrl, icon }`, where `icon` is `{ url, fileName, sizeBytes, width, height, format: "svg" | "png" }` ("calm-down.svg · SVG · 4 KB · 48×48"; SVG size is the viewBox, `sizeBytes` is the stored, sanitized file) or `null`. `audio` is null until a file is uploaded. `previewUrl` is signed for 15 minutes regardless of any subscription.
 
 ### `POST /admin/practices` and `PATCH /admin/practices/:id`
 
@@ -455,6 +455,7 @@ Category JSON:
 {
   "id": "…", "name": "For sleep", "description": "For evenings, winding down and easier rest",
   "slug": "for-sleep", "iconUrl": "…", "color": "#E3EEEA", "sortOrder": 2,
+  "icon": { "url": "…", "fileName": "moon-icon.svg", "sizeBytes": 2048, "width": 96, "height": 96, "format": "svg" },
   "sessions": { "published": 7, "draft": 0, "total": 7 }, "updatedAt": "…"
 }
 ```

@@ -1,11 +1,11 @@
 import fs from 'fs/promises';
-import path from 'path';
 import httpStatus from 'http-status';
 import mongoose, { ClientSession, HydratedDocument, Types } from 'mongoose';
 import AppError from '../../error/AppError';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { InvalidAudioError, probeAudio } from '../../utils/audioProbe';
-import { InvalidImageError, processCover, processIcon } from '../../utils/image';
+import { iconInfoOf, InvalidImageError, processCover, processIcon } from '../../utils/image';
+import { displayFileName } from '../../utils/fileName';
 import { deleteMedia, MEDIA_FOLDERS, saveMedia, saveMediaFile, toSignedMediaUrl } from '../../storage';
 import { Practice } from '../practice/practice.model';
 import { TPractice } from '../practice/practice.interface';
@@ -452,17 +452,6 @@ const replaceFile = async (
   return getDetail(id);
 };
 
-// Multer decodes multipart file names as latin1.
-const displayFileName = (originalName: string | undefined, fallback: string) => {
-  const name = path
-    .basename(Buffer.from(originalName ?? '', 'latin1').toString('utf8'))
-    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, 200);
-  return name || fallback;
-};
-
 const replaceAudio = async (
   adminId: string,
   id: string,
@@ -534,11 +523,12 @@ const replaceCover = async (adminId: string, id: string, buffer?: Buffer) => {
   );
 };
 
-const replaceIcon = async (adminId: string, id: string, buffer?: Buffer) => {
-  if (!buffer?.length) throw badRequest('An icon file is required');
-  const processed = await processIcon(buffer).catch((err) => {
+const replaceIcon = async (adminId: string, id: string, file?: { buffer: Buffer; originalname?: string }) => {
+  if (!file?.buffer?.length) throw badRequest('An icon file is required');
+  const processed = await processIcon(file.buffer).catch((err) => {
     throw imageError(err);
   });
+  const info = iconInfoOf(processed, displayFileName(file.originalname, `icon.${processed.extension}`));
   return replaceFile(
     adminId,
     id,
@@ -546,10 +536,17 @@ const replaceIcon = async (adminId: string, id: string, buffer?: Buffer) => {
     () => saveMedia(MEDIA_FOLDERS.breathingIcons, processed.extension, processed.body, processed.contentType),
     (p, key) => {
       const old = p.imageUrl || undefined;
+      const oldName = p.breathing?.iconFileName ?? null;
       p.imageUrl = key;
+      Object.assign(p.breathing!, info);
       return {
         old,
-        entry: { entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.ICON_REPLACED, changes: { iconUrl: { from: old ?? null, to: key } } },
+        entry: {
+          entityType: 'practice',
+          entityId: p._id,
+          action: AUDIT_ACTION.ICON_REPLACED,
+          changes: { iconUrl: { from: old ?? null, to: key }, iconFileName: { from: oldName, to: info.iconFileName } },
+        },
       };
     },
   );

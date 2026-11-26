@@ -190,6 +190,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | description | String, max 60 | | `''` | |
 | slug | String, lowercase | ✓ | | auto from name (`for-sleep`). Unique |
 | iconUrl | String | | `''` | |
+| iconFileName / iconSizeBytes / iconWidth / iconHeight | String / Number | | `null` | uploaded file name, stored size, pixel size (SVG: viewBox) |
 | color | String `^#[0-9A-Fa-f]{6}$` | | | tile background |
 | sortOrder | Number | | 0 | Library grid order |
 | createdAt / updatedAt | timestamps | | | |
@@ -221,7 +222,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 
 **MeditationDetails** (`_id: false`): `categoryId` ObjectId → Category ✓, `narratorName` String max 100, `style` enum `guided, unguided` ✓, `audioUrl` String, `audioFileName` String, `audioSizeBytes` Number ≥0, `audioCodec` String, `audioBitrateKbps` Number ≥0, `durationSeconds` Number ≥0 (read from the file on upload).
 
-**BreathingDetails** (`_id: false`): `subtitle` String max 60, `inhaleSec` Number ≥1 ✓, `holdInSec` Number ≥0 default 0, `exhaleSec` Number ≥1 ✓, `holdOutSec` Number ≥0 default 0 (0 = skip phase). Pattern text and cycles per minute are computed, not stored.
+**BreathingDetails** (`_id: false`): `subtitle` String max 60, `inhaleSec` Number ≥1 ✓, `holdInSec` Number ≥0 default 0, `exhaleSec` Number ≥1 ✓, `holdOutSec` Number ≥0 default 0 (0 = skip phase); `iconFileName`, `iconSizeBytes`, `iconWidth`, `iconHeight` describe the icon in `imageUrl` (default `null`). Pattern text and cycles per minute are computed, not stored.
 
 **Validation:** a `pre('validate')` hook requires exactly the subdocument matching `type` and rejects the other one.
 

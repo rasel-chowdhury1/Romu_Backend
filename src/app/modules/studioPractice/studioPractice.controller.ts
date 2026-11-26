@@ -44,7 +44,7 @@ const replaceCover = catchAsync(async (req: Request, res: Response) => {
 });
 
 const replaceIcon = catchAsync(async (req: Request, res: Response) => {
-  ok(res, 'Icon replaced', await studioPracticeService.replaceIcon(req.admin.adminId, req.params.id, req.file?.buffer));
+  ok(res, 'Icon replaced', await studioPracticeService.replaceIcon(req.admin.adminId, req.params.id, req.file));
 });
 
 export const studioPracticeController = {
