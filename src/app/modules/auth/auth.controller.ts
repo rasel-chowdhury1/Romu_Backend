@@ -5,6 +5,7 @@ import { socialAuthService } from './socialAuth.service';
 import sendResponse from '../../utils/sendResponse';
 import httpStatus from 'http-status';
 import { getTokenFromRequest } from '../../utils/tokenManage';
+import { pickLanguage } from '../../utils/language';
 
 
 // login
@@ -21,7 +22,10 @@ const login = catchAsync(async (req: Request, res: Response) => {
 
 // Apple / Google sign-in (also signs up and links accounts)
 const socialSignIn = catchAsync(async (req: Request, res: Response) => {
-  const result = await socialAuthService.socialSignIn(req.body);
+  const result = await socialAuthService.socialSignIn({
+    ...req.body,
+    language: pickLanguage(req.headers['accept-language']),
+  });
 
   sendResponse(res, {
     statusCode: result.isNewUser ? httpStatus.CREATED : httpStatus.OK,
@@ -41,26 +45,6 @@ const logout = catchAsync(async (req: Request, res: Response) => {
     success: true,
     message: 'Logged out successfully',
     data: null,
-  });
-});
-
-// change password
-const changePassword = catchAsync(async (req: Request, res: Response) => {
-  const { userId, sid } = req.user;
-  const { newPassword, oldPassword } = req.body;
-
-  const result = await authServices.changePassword({
-    userId,
-    sid,
-    newPassword,
-    oldPassword,
-  });
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: 'Password changed successfully',
-    data: result,
   });
 });
 
@@ -132,7 +116,6 @@ export const authControllers = {
   login,
   socialSignIn,
   logout,
-  changePassword,
   forgotPassword,
   forgotPasswordOtpMatch,
   resetPassword,

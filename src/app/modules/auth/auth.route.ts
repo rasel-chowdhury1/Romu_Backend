@@ -50,12 +50,7 @@ authRoutes
     authControllers.forgotPassword,
   )
 
-  .patch(
-    '/change-password',
-    auth(USER_ROLE.USER, USER_ROLE.ADMIN),
-    validateRequest(authValidation.changePasswordValidationSchema),
-    authControllers.changePassword,
-  )
+  // Change password moved to PATCH /app/profile/password.
 
   .patch(
     '/forgot-password-otp-match',

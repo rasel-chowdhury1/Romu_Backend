@@ -8,6 +8,7 @@ import app from '../../src/app';
 import { authServices } from '../../src/app/modules/auth/auth.service';
 import { practiceSessionService as svc } from '../../src/app/modules/practiceSession/practiceSession.service';
 import { appContentService } from '../../src/app/modules/appContent/appContent.service';
+import { profileService } from '../../src/app/modules/profile/profile.service';
 import { PracticeSession } from '../../src/app/modules/practiceSession/practiceSession.model';
 import { Practice } from '../../src/app/modules/practice/practice.model';
 import { Category } from '../../src/app/modules/category/category.model';
@@ -19,7 +20,7 @@ const HOUR = 3_600_000;
 let userId: Types.ObjectId;
 let token: string;
 let meditationId: string; // 600 s
-let breathingId: string; // 4 · 2 · 6
+let breathingId: string; // 4 Â· 2 Â· 6
 let draftId: string;
 
 const stats = async () => (await User.findById(userId).lean())!.stats;
@@ -70,7 +71,7 @@ beforeEach(async () => {
     meditation: { categoryId: category._id, style: 'guided', durationSeconds: 600 },
   }))._id.toString();
   breathingId = (await Practice.create({
-    ...base, type: 'breathing', title: 'Calm down — long exhale',
+    ...base, type: 'breathing', title: 'Calm down â€” long exhale',
     breathing: { inhaleSec: 4, holdInSec: 2, exhaleSec: 6, holdOutSec: 0 },
   }))._id.toString();
   draftId = (await Practice.create({
@@ -147,7 +148,7 @@ describe('progress', () => {
     expect((await svc.updateProgress(userId, id, 10)).listenedSeconds).toBe(500);
   });
 
-  it('is 404 for someone else’s session', async () => {
+  it('is 404 for someone elseâ€™s session', async () => {
     const id = randomUUID();
     await svc.startSession(userId, { clientSessionId: id, practiceId: meditationId });
     await expect(svc.updateProgress(new Types.ObjectId(), id, 10)).rejects.toThrow(/Session not found/);
@@ -178,7 +179,7 @@ describe('complete', () => {
     expect(await stats()).toMatchObject({ totalSeconds: 600 });
   });
 
-  it('counts breathing as selectedMinutes × 60 and returns breathing details from the snapshot', async () => {
+  it('counts breathing as selectedMinutes Ã— 60 and returns breathing details from the snapshot', async () => {
     const id = randomUUID();
     await svc.startSession(userId, { clientSessionId: id, practiceId: breathingId, selectedMinutes: 3 });
     // The admin edits the pattern after the session started.
@@ -255,7 +256,7 @@ describe('streaks', () => {
     expect(summary.stats).toMatchObject({ currentStreak: 1, totalSessions: 2 });
   });
 
-  it('uses the user’s timezone at the midnight boundary', async () => {
+  it('uses the userâ€™s timezone at the midnight boundary', async () => {
     await User.updateOne({ _id: userId }, { timezone: 'Europe/Vilnius' }); // UTC+2 in November
     // 23:30 local on the 24th, then 00:30 local on the 25th: one hour apart, two days.
     await run('2026-11-24T21:30:00Z');
@@ -307,14 +308,14 @@ describe('streaks', () => {
     expect((await appContentService.getHome(userId.toString(), nextDay)).stats.currentStreak).toBe(2);
     expect((await appContentService.getHome(userId.toString(), twoDaysLater)).stats.currentStreak).toBe(0);
 
-    const profile = await appContentService.getProfile(userId.toString(), twoDaysLater);
+    const profile = await profileService.getProfile(userId.toString(), twoDaysLater);
     expect(profile.stats).toMatchObject({ currentStreak: 0, bestStreak: 2 });
 
     // Stored value is untouched; only the read is zeroed.
     expect((await stats()).currentStreak).toBe(2);
   });
 
-  it('returns the week row for the user’s current week', async () => {
+  it('returns the week row for the userâ€™s current week', async () => {
     const wednesday = new Date('2026-11-25T12:00:00Z');
     await run('2026-11-23T09:00:00Z', { now: wednesday }); // Monday
     await run('2026-11-21T09:00:00Z', { now: wednesday }); // previous week's Saturday
@@ -327,7 +328,7 @@ describe('streaks', () => {
 });
 
 describe('HTTP: /app/sessions', () => {
-  it('start → progress → complete', async () => {
+  it('start â†’ progress â†’ complete', async () => {
     const clientSessionId = randomUUID();
     const auth = { Authorization: `Bearer ${token}` };
 
@@ -369,7 +370,7 @@ describe('profile', () => {
       trialEndsAt: new Date(Date.now() + 3 * 24 * HOUR), currentPeriodEnd: new Date(Date.now() + 3 * 24 * HOUR),
       startedAt: new Date(), environment: 'production',
     });
-    const profile = await appContentService.getProfile(userId.toString());
+    const profile = await profileService.getProfile(userId.toString());
     expect(profile.subscription).toMatchObject({ plan: 'yearly', status: 'trial', store: 'apple' });
   });
 });

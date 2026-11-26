@@ -9,7 +9,7 @@ import { USER_ROLE, USER_STATUS } from './user.constants'
 import { TUserCreate } from './user.interface'
 import QueryBuilder from '../../builder/QueryBuilder'
 import mongoose, { Types } from 'mongoose'
-import { OnboardingGoal } from './user.constants'
+import { Language, OnboardingGoal } from './user.constants'
 import { deleteMedia, toPublicMediaUrl } from '../../storage'
 import { Favorite } from '../favorite/favorite.model'
 import { PracticeSession } from '../practiceSession/practiceSession.model'
@@ -30,7 +30,11 @@ export interface OTPVerifyAndCreateUserProps {
 // Signup step 1: create (or refresh) an unverified user and email a code.
 // The returned token identifies the user for the verify step; it carries no
 // password.
-const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'password'>) => {
+// `language` comes from the Accept-Language header (initial app language).
+const createUserToken = async (
+  payload: Pick<TUserCreate, 'name' | 'email' | 'password'>,
+  { language }: { language?: Language } = {},
+) => {
   const { name, email, password } = payload
 
   let user = await User.isUserExist(email)
@@ -44,6 +48,7 @@ const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'pa
     const pending = await User.findById(user._id)
     pending!.name = name ?? pending!.name
     pending!.password = password
+    if (language) pending!.language = language
     await pending!.save()
   } else {
     user = await User.create({
@@ -52,6 +57,7 @@ const createUserToken = async (payload: Pick<TUserCreate, 'name' | 'email' | 'pa
       password,
       role: USER_ROLE.USER,
       status: USER_STATUS.ACTIVE,
+      ...(language && { language }),
     })
   }
 

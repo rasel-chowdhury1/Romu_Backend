@@ -184,28 +184,45 @@ describe('logout', () => {
   });
 });
 
-describe('change password', () => {
-  it('keeps the current session and revokes all others', async () => {
+describe('change password (PATCH /app/profile/password)', () => {
+  it('keeps the current session with a fresh token pair and revokes all others', async () => {
     const current = await login();
     const other = await login();
 
-    await request(app)
-      .patch('/api/v1/auth/change-password')
+    const res = await request(app)
+      .patch('/api/v1/app/profile/password')
       .set('Authorization', `Bearer ${current.accessToken}`)
       .send({ oldPassword: PASSWORD, newPassword: 'Brandnew123' })
       .expect(200);
+    const fresh = res.body.data;
 
+    // Same session: the new access token works, and so does the old one until it expires.
+    await myProfile(fresh.accessToken).expect(200);
     await myProfile(current.accessToken).expect(200);
+    // The new refresh token works; the old one was rotated out.
+    await expect(authServices.refreshToken({ refreshToken: fresh.refreshToken })).resolves.toHaveProperty('accessToken');
+    await expect(authServices.refreshToken({ refreshToken: current.refreshToken })).rejects.toThrow(/already been used/);
+
     await myProfile(other.accessToken).expect(401);
     await expect(authServices.refreshToken({ refreshToken: other.refreshToken })).rejects.toThrow(
       /Session expired/,
     );
+    await expect(login()).rejects.toThrow(/Password does not match/);
+  });
+
+  it('the old /auth/change-password route is gone', async () => {
+    const { accessToken } = await login();
+    await request(app)
+      .patch('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ oldPassword: PASSWORD, newPassword: 'Brandnew123' })
+      .expect(404);
   });
 
   it('enforces the SPEC password rule', async () => {
     const { accessToken } = await login();
     const res = await request(app)
-      .patch('/api/v1/auth/change-password')
+      .patch('/api/v1/app/profile/password')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ oldPassword: PASSWORD, newPassword: 'alllowercase1' })
       .expect(400);

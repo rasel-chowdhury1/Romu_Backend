@@ -1,12 +1,17 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { LANGUAGES } from "../user/user.constants";
 
-// Interface for Privacy Policy
+export type SettingKey = "privacyPolicy" | "cookiesPolicy" | "termsAndConditions";
+
+// Legal documents edited by the admin (SPEC §6 legal_documents, kept here).
 export interface ISettings extends Document {
   content: string;
-  key: "privacyPolicy"|"cookiesPolicy"|"termsAndConditions";
+  key: SettingKey;
+  // Documents saved before languages existed have no value: treated as en.
+  language: (typeof LANGUAGES)[number];
+  updatedAt: Date;
 }
 
-// Privacy Policy Schema
 const settingsSchema = new Schema<ISettings>(
   {
     content: {
@@ -18,10 +23,16 @@ const settingsSchema = new Schema<ISettings>(
       enum: [ "privacyPolicy","cookiesPolicy","termsAndConditions" ], // enum ensures that only these values are valid
       required: true,
     },
+    language: {
+      type: String,
+      enum: LANGUAGES,
+      default: "en",
+    },
   },
   { timestamps: true }
 );
 
+settingsSchema.index({ key: 1, language: 1 });
 
 const Settings = mongoose.model<ISettings>("Settings", settingsSchema);
 

@@ -21,8 +21,7 @@ import {
 } from '../practice/practice.serializer';
 import { DurationFilter } from './appContent.constants';
 import { effectiveCurrentStreak } from '../practiceSession/streak';
-import { subscriptionService } from '../subscription/subscription.service';
-import { toPublicMediaUrl, toSignedMediaUrl } from '../../storage';
+import { toSignedMediaUrl } from '../../storage';
 
 const PUBLISHED_MEDITATIONS = { ...PUBLISHED_FILTER, type: PRACTICE_TYPE.MEDITATION };
 // Newest first; _id breaks ties between practices published in the same ms.
@@ -210,31 +209,8 @@ const getUpNext = async (id: string) => {
     : { reason: null, practice: null };
 };
 
-// Profile screen: identity, stats (with the streak read rule) and plan.
-const getProfile = async (userId: string, now = new Date()) => {
-  const user = await User.findById(userId)
-    .select('name email avatarUrl createdAt stats timezone')
-    .lean();
-  if (!user) throw notFound('User');
-
-  return {
-    name: user.name ?? '',
-    email: user.email,
-    avatarUrl: toPublicMediaUrl(user.avatarUrl),
-    memberSince: user.createdAt,
-    stats: {
-      currentStreak: effectiveCurrentStreak(user.stats, user.timezone, now),
-      bestStreak: user.stats?.bestStreak ?? 0,
-      totalSessions: user.stats?.totalSessions ?? 0,
-      totalMinutes: Math.round((user.stats?.totalSeconds ?? 0) / 60),
-    },
-    subscription: await subscriptionService.getActiveSummary(userId),
-  };
-};
-
 export const appContentService = {
   getHome,
-  getProfile,
   getLibrary,
   getPopular,
   getCategoryPractices,

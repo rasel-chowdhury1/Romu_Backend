@@ -7,6 +7,9 @@ import { ContactRoutes } from "../modules/contactUs/contactUs.route";
 import { appContentRoutes } from "../modules/appContent/appContent.route";
 import { practiceSessionRoutes } from "../modules/practiceSession/practiceSession.route";
 import { favoriteRoutes } from "../modules/favorite/favorite.route";
+import { notificationPreferenceRoutes, profileRoutes } from "../modules/profile/profile.route";
+import { userDeviceRoutes } from "../modules/userDevice/userDevice.route";
+import { helpRoutes } from "../modules/help/help.route";
 
 const router = Router();
 
@@ -42,6 +45,23 @@ const moduleRoutes = [
   {
     path: "/app/favorites",
     route: favoriteRoutes
+  },
+  {
+    path: "/app/profile",
+    route: profileRoutes
+  },
+  {
+    path: "/app/notifications",
+    route: notificationPreferenceRoutes
+  },
+  {
+    path: "/app/devices",
+    route: userDeviceRoutes
+  },
+  {
+    // /app/help, /app/legal/:type (public)
+    path: "/app",
+    route: helpRoutes
   }
 
 ];

@@ -6,9 +6,11 @@ Base URL: `{BACKEND_URL}/api/v1`. Every response uses one envelope:
 { "success": true, "statusCode": 200, "message": "…", "meta": { … }, "data": { … } }
 ```
 
-Errors: `{ "success": false, "message": "…", "errorSources": [{ "path": "…", "message": "…" }] }`. Validation errors are 400.
+Errors: `{ "success": false, "message": "…", "errorSources": [{ "path": "…", "message": "…" }] }`. Validation errors are 400; a value that must be unique and is taken (e.g. an email) is 409.
 
-Auth: send `Authorization: Bearer <accessToken>`. Access tokens last 15 minutes; get a new pair from `POST /auth/refresh`. Sign-in endpoints are summarised in the [README](../README.md#app-auth-in-short).
+Auth: send `Authorization: Bearer <accessToken>`. Access tokens last 15 minutes; get a new pair from `POST /auth/refresh`. Sign-in endpoints are summarised in the [README](../README.md#app-auth-in-short). Signup and social sign-up read `Accept-Language` to set the account's initial language (`en` or `lt`, default `en`).
+
+Media URLs: image fields (`imageUrl`, `iconUrl`, `avatarUrl`) are ready-to-use URLs (CDN in production). Audio URLs are signed and expire after **15 minutes**: fetch the practice detail again to get a new one rather than storing it.
 
 ## App content (`/app`)
 
@@ -103,7 +105,7 @@ The card plus:
   "description": "Let the day loosen its hold…",
   "isFavorite": false,
   "style": "guided",                 // meditations
-  "audio": { "url": "…", "durationSeconds": 860, "codec": "AAC", "bitrateKbps": 128, "sizeBytes": 13002342 },
+  "audio": { "url": "https://…signed, valid 15 min…", "durationSeconds": 860, "codec": "AAC", "bitrateKbps": 128, "sizeBytes": 13002342 },
   "sessionLengthsMinutes": null,     // breathing: [1, 3, 5]
   "publishedAt": "2026-09-12T00:00:00.000Z"
 }
@@ -191,7 +193,9 @@ Summary (the completion screens):
 
 Practices that are no longer published are hidden and not counted. `counts` don't depend on `type`.
 
-## Profile
+## Profile (`/app/profile`)
+
+App users only.
 
 ### `GET /app/profile`
 
@@ -199,13 +203,79 @@ Practices that are no longer published are hidden and not counted. `counts` don'
 {
   "name": "Natasha Kazlauskaitė",
   "email": "natasha@example.com",
-  "avatarUrl": null,
+  "avatarUrl": "https://…/public/avatars/….jpg",  // or null
+  "language": "en",
   "memberSince": "2026-03-12T…",
   "stats": { "currentStreak": 8, "bestStreak": 12, "totalSessions": 36, "totalMinutes": 428 },
   "subscription": null  // until billing: { plan, store, status, autoRenew, trialEndsAt, currentPeriodEnd, startedAt }
 }
 ```
 
+### `PATCH /app/profile`
+
+`{ "name": "Ieva Kazlauskaitė" }` (1–100 characters, trimmed). Returns the profile.
+
+### `POST /app/profile/avatar`
+
+`multipart/form-data` with the image in the field **`avatar`** (max 10 MB). Must really be a JPG or PNG (checked by file content, not name or mimetype) and at least 200×200 px. It is centre-cropped to a square, resized to 400×400, saved as JPEG with all metadata (EXIF, GPS) removed. The previous avatar is deleted. Returns `{ "avatarUrl": "…" }`.
+
+### Email change
+
+1. `POST /app/profile/email` `{ "email": "new@example.com" }` sends a 6-digit code **to the new address**. 409 if another account uses it; 400 if it is already yours. Returns `{ targetEmail, expiresAt }`. Calling again sends a new code (20 s cooldown).
+2. `POST /app/profile/email/verify` `{ "otp": "123456" }` switches the email (the account stays verified) and returns the profile. 409 if the address was taken in the meantime. Codes: 5 attempts, then request a new one.
+
+### `PATCH /app/profile/password`
+
+`{ "oldPassword": "…", "newPassword": "…" }` (8+ characters, a number, a capital). Signs out every other device and returns a **new token pair for this device**: `{ "accessToken", "refreshToken" }`. Store both; the previous refresh token stops working.
+
+### `PATCH /app/profile/language`
+
+`{ "language": "en" | "lt" }` → `{ "language": "lt" }`.
+
+## Notification preferences
+
+- `GET /app/notifications/preferences`
+- `PATCH /app/notifications/preferences`: any subset of the fields below; unknown fields are 400.
+
+```json
+{
+  "dailyReminder": true,
+  "reminderTime": "21:00",   // 'HH:mm', 24h, in the user's timezone
+  "reminderDays": 31,        // bitmask Mon=1, Tue=2, Wed=4, Thu=8, Fri=16, Sat=32, Sun=64 (31 = Mon–Fri), 0–127
+  "streakReminders": true,
+  "newSessions": true,
+  "weeklyRecap": false,
+  "billing": true,           // "Subscription & billing"
+  "productNews": false
+}
+```
+
+## Devices
+
+### `PATCH /app/devices/:deviceId`
+
+`deviceId` is the id returned by sign-in. Body: any of `{ "pushToken": "…" | null, "appVersion": "1.2.0", "osVersion": "19.2", "timezone": "Europe/Vilnius" }`. Send it whenever the push token changes. A push token belongs to one device only: sending a token another account registered moves it here. `pushToken: null` stops pushes to this device. `timezone` updates the user's timezone (streaks, reminders). Another user's device: 404.
+
+## Help & legal
+
+Public (no sign-in), so they work on the sign-up screens too. Language: `?lang=en|lt`, else `Accept-Language`, else English. If a translation doesn't exist yet the English version is returned; `language` in the response says which one you got.
+
+### `GET /app/help`
+
+```json
+{
+  "language": "en",
+  "title": "Help & support",
+  "subtitle": "Answers first — a human if you still need one",
+  "faqs": [ { "id": "audio-stops-when-locked", "question": "…", "answer": "…" } ],
+  "contact": { "email": "hello@romu.app", "responseTime": "replies within one working day" }
+}
+```
+
+### `GET /app/legal/privacy` and `GET /app/legal/terms`
+
+`{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. Content is edited by the admin (`PUT /settings` with `{ key, content, language }`). 404 until published.
+
 ## Rate limits
 
-Per 15 minutes: signed-in requests 600 per user, anonymous requests 100 per IP; login and social sign-in 10, signup 10, OTP verify 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.
+Per 15 minutes: signed-in requests 600 per user, anonymous requests 100 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.

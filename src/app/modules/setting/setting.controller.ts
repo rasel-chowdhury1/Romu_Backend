@@ -57,8 +57,12 @@ const getDynamicDocuments = async (req: Request, res: Response) => {
 // Update the privacy policy
 const updateSettingsByKey = async (req: Request, res: Response) => {
     try {
-        const { key, content } = req.body;
-        const updatedPolicy = await settingsService.updateSettingsByKey(key, content);
+        const { key, content, language } = req.body;
+        const updatedPolicy = await settingsService.updateSettingsByKey(
+            key,
+            content,
+            language === "lt" ? "lt" : "en",
+        );
 
         sendResponse(res, {
             statusCode: httpStatus.OK,

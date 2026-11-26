@@ -1,5 +1,21 @@
 import { z } from 'zod';
-import { ONBOARDING_GOALS } from './user.constants';
+import { LANGUAGES, ONBOARDING_GOALS } from './user.constants';
+
+const isIanaTimezone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const timezoneSchema = z
+  .string()
+  .max(64)
+  .refine(isIanaTimezone, { message: 'Invalid IANA timezone, e.g. Europe/Vilnius' });
+
+export const languageSchema = z.enum(LANGUAGES);
 
 // SPEC §8: 8+ characters, at least one number and one capital letter.
 export const passwordSchema = z

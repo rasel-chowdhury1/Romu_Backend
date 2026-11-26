@@ -169,6 +169,38 @@ const refreshSession = async (refreshToken: string, timezone?: string) => {
   };
 };
 
+// New pair for an existing session (e.g. after a password change). Same
+// rotation as refresh: the previous refresh token counts as rotated out.
+const reissueSessionTokens = async (
+  sessionId: Id,
+  user: Pick<TUser, '_id' | 'name' | 'email' | 'role'>,
+) => {
+  const session = await AuthSession.findOne({ _id: sessionId, userId: user._id, revokedAt: null });
+  if (!session) {
+    throw new AppError(httpStatus.UNAUTHORIZED, 'Session expired. Please log in again.');
+  }
+
+  const nextToken = generateRefreshToken();
+  await AuthSession.updateOne(
+    { _id: session._id, refreshTokenHash: session.refreshTokenHash },
+    {
+      $set: {
+        refreshTokenHash: hashRefreshToken(nextToken),
+        lastUsedAt: new Date(),
+        expiresAt: refreshExpiry(session.rememberMe),
+      },
+      $push: {
+        previousRefreshTokenHashes: {
+          $each: [session.refreshTokenHash],
+          $slice: -MAX_PREVIOUS_REFRESH_HASHES,
+        },
+      },
+    },
+  );
+
+  return { accessToken: issueAccessToken(user, session._id), refreshToken: nextToken };
+};
+
 // Logout: revoke this session and stop pushes to its device.
 const revokeSession = async (sessionId: Id, userId: Id) => {
   const session = await AuthSession.findOneAndUpdate(
@@ -197,6 +229,7 @@ const isSessionActive = async (sessionId: Id, userId: Id) => {
 export const authSessionService = {
   createSession,
   refreshSession,
+  reissueSessionTokens,
   revokeSession,
   revokeAllSessions,
   isSessionActive,

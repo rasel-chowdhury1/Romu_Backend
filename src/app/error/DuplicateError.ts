@@ -1,25 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { TErrorSources, TGenericErrorResponse } from '../interface/error';
 
+// MongoDB duplicate key (11000): a unique value is already taken → 409.
 const handleDuplicateError = (err: any): TGenericErrorResponse => {
-  // Extract value within double quotes using regex
-  const match = err.message.match(/"([^"]*)"/);
-
-  // The extracted value will be in the first capturing group
-  const extractedMessage = match && match[1];
+  const field = Object.keys(err?.keyValue ?? err?.keyPattern ?? {})[0] ?? '';
 
   const errorSources: TErrorSources = [
     {
-      path: '',
-      message: `${extractedMessage} is already exists`,
+      path: field,
+      message: field ? `${field} is already in use` : 'Value is already in use',
     },
   ];
 
-  const statusCode = 400;
-
   return {
-    statusCode,
-    message: 'Invalid ID',
+    statusCode: 409,
+    message: 'Duplicate value',
     errorSources,
   };
 };

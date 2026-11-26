@@ -5,11 +5,14 @@ import { userService } from './user.service';
 
 import httpStatus from 'http-status';
 import { getTokenFromRequest } from '../../utils/tokenManage';
+import { pickLanguage } from '../../utils/language';
 
 
 const createUser = catchAsync(async (req: Request, res: Response) => {
 
-  const createUserToken = await userService.createUserToken(req.body);
+  const createUserToken = await userService.createUserToken(req.body, {
+    language: pickLanguage(req.headers['accept-language']),
+  });
 
   sendResponse(res, {
     statusCode: httpStatus.OK,

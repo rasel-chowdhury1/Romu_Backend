@@ -1,7 +1,7 @@
 import httpStatus from 'http-status';
 import AppError from '../../error/AppError';
 import { User } from '../user/user.model';
-import { SocialProvider, USER_ROLE, USER_STATUS } from '../user/user.constants';
+import { Language, SocialProvider, USER_ROLE, USER_STATUS } from '../user/user.constants';
 import { authSessionService } from '../authSession/authSession.service';
 import { TClientContext } from '../authSession/authSession.interface';
 import { socialVerify } from './socialAuth.verify';
@@ -14,11 +14,13 @@ interface SocialSignInInput extends TClientContext {
   name?: string;
   // Raw nonce used for the Apple request (the token carries its SHA-256).
   nonce?: string;
+  // Initial app language for a new account (from Accept-Language).
+  language?: Language;
 }
 
 // Match by the provider account first, then by a provider-verified email
 // (linking), otherwise create a verified user.
-const socialSignIn = async ({ provider, idToken, name, nonce, ...context }: SocialSignInInput) => {
+const socialSignIn = async ({ provider, idToken, name, nonce, language, ...context }: SocialSignInInput) => {
   const identity = await socialVerify[provider](idToken, nonce);
   const email = identity.email?.toLowerCase().trim();
   const displayName = name?.trim() || identity.name?.trim();
@@ -75,6 +77,7 @@ const socialSignIn = async ({ provider, idToken, name, nonce, ...context }: Soci
       role: USER_ROLE.USER,
       emailVerifiedAt: new Date(),
       socialAccounts: [account],
+      ...(language && { language }),
     });
     isNewUser = true;
   } else if (!user.name && displayName) {

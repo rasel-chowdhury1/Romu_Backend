@@ -1,0 +1,43 @@
+{
+  "_note": "Help & support screen (design p.38). Only the first answer is shown in the design; answers marked draft were written from the implemented behaviour and the design's privacy text and need client approval. Add an \"lt\" block with the same shape for Lithuanian; until then lt falls back to en.",
+  "en": {
+    "title": "Help & support",
+    "subtitle": "Answers first — a human if you still need one",
+    "faqs": [
+      {
+        "id": "audio-stops-when-locked",
+        "question": "Audio stops when I lock my phone",
+        "answer": "Romù keeps playing in the background and on the lock screen. If it cuts out, check that Background App Refresh is on for Romù and that Low Power Mode is off.",
+        "draft": false
+      },
+      {
+        "id": "streak-reset",
+        "question": "Why did my streak reset?",
+        "answer": "Your streak counts the days in a row on which you finished at least one session, using your phone’s time zone. If a whole day passes without a finished session, it starts again from zero. Your best streak is kept.",
+        "draft": true
+      },
+      {
+        "id": "change-or-cancel-plan",
+        "question": "How do I change or cancel my plan?",
+        "answer": "Your plan is billed through the App Store or Google Play, so you change or cancel it in your Apple ID or Google Play subscription settings. After cancelling, Premium stays on until the end of the period you’ve already paid for.",
+        "draft": true
+      },
+      {
+        "id": "delete-account",
+        "question": "How do I delete my account?",
+        "answer": "Go to Profile → Delete account and type DELETE to confirm. Deletion is immediate and permanent, and we keep only what tax law requires us to keep about payments.",
+        "draft": true
+      },
+      {
+        "id": "no-notifications",
+        "question": "I’m not getting notifications",
+        "answer": "Romù can only send notifications if they’re allowed for the app in your phone’s settings. Then check that the reminders you want are switched on in Profile → Notifications.",
+        "draft": true
+      }
+    ],
+    "contact": {
+      "email": "hello@romu.app",
+      "responseTime": "replies within one working day"
+    }
+  }
+}
