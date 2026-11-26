@@ -4,8 +4,9 @@ export const PRACTICE_SESSION_STATUS = {
   ABANDONED: 'abandoned',
 } as const;
 
-// Breathing session lengths offered in the app
-export const BREATHING_SESSION_MINUTES = [1, 3, 5] as const;
+// Breathing session lengths: the one shared list (practice.constants), also
+// used by the practice detail response.
+export { BREATHING_LENGTH_MINUTES as BREATHING_SESSION_MINUTES } from '../practice/practice.constants';
 
 export type PracticeSessionStatus =
   (typeof PRACTICE_SESSION_STATUS)[keyof typeof PRACTICE_SESSION_STATUS];

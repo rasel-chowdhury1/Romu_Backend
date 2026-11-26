@@ -14,6 +14,7 @@ import { adminAuthRoutes } from "../modules/adminAuth/adminAuth.route";
 import { adminSettingsRoutes } from "../modules/adminSettings/adminSettings.route";
 import { adminUsersRoutes } from "../modules/adminUsers/adminUsers.route";
 import { adminLegalRoutes } from "../modules/setting/setting.admin.route";
+import { studioPracticeRoutes } from "../modules/studioPractice/studioPractice.route";
 
 const router = Router();
 
@@ -84,6 +85,10 @@ const moduleRoutes = [
   {
     path: "/admin/legal",
     route: adminLegalRoutes
+  },
+  {
+    path: "/admin/practices",
+    route: studioPracticeRoutes
   },
 
 ];

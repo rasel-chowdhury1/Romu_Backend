@@ -354,6 +354,116 @@ Moved from `/users/all` and `/users/update-status/:userId` (both now 404). The f
 - `GET /admin/legal/:type?lang=en|lt` → `{ type, language, content, updatedAt }` for exactly that language (`content: null` if not written yet; no fallback, unlike the app).
 - `PUT /admin/legal/:type` `{ "content": "…markdown…", "language": "lt" }` (`language` defaults to `en`) → same shape. Live immediately at `GET /app/legal/:type`.
 
+## Meditation & Breathing (`/admin/practices`)
+
+Drafts and published practices; soft-deleted ones are gone (404, not listed, not counted). Every write sets `updatedBy` and writes audit entries (below) in the same transaction.
+
+### `GET /admin/practices?type=meditation|breathing&search=&categoryId=&status=all|published|draft&page=1`
+
+8 per page, most recently updated first. `type` defaults to `meditation`. `search` matches title or narrator (meditations), title or subtitle (breathing), case-insensitive, literally. `categoryId` applies to meditations.
+
+```json
+{
+  "meta": { "page": 1, "limit": 8, "total": 24, "totalPage": 3 },
+  "data": {
+    "counts": { "meditations": 24, "breathing": 3, "published": 21 },
+    "practices": [
+      { "id": "…", "type": "meditation", "title": "Letting go of the day", "narratorName": "Elena Rostova",
+        "category": { "id": "…", "name": "For sleep", "slug": "for-sleep" }, "durationSeconds": 860,
+        "status": "published", "isFeatured": true, "isRecommended": false, "placement": "featured",
+        "playCount": 1284, "coverUrl": "…", "updatedAt": "…" },
+      { "id": "…", "type": "breathing", "title": "Calm down — long exhale", "subtitle": "Settle the nervous system",
+        "pattern": { "text": "4 · 2 · 6", "inhaleSec": 4, "holdInSec": 2, "exhaleSec": 6, "holdOutSec": 0, "cyclesPerMinute": 5, "phases": [] },
+        "sessionLengthsMinutes": [1, 3, 5], "iconUrl": "…", "status": "published", "placement": null }
+    ]
+  }
+}
+```
+
+`counts` are the header and tab numbers (all live practices, ignoring the filters); `meta.total` is the filtered total. `placement` is `featured`, `recommended` or `null`.
+
+### `GET /admin/practices/:id`
+
+Everything the edit screen needs, including **Created / Updated / Plays** (`createdAt`, `updatedAt`, `playCount`) and `publishedAt`:
+
+```json
+{
+  "id": "…", "type": "meditation", "title": "…", "description": "…", "status": "draft",
+  "isFeatured": false, "isRecommended": true, "placement": "recommended", "playCount": 1284,
+  "publishedAt": null, "createdAt": "…", "updatedAt": "…",
+  "meditation": {
+    "categoryId": "…", "category": { "id": "…", "name": "For sleep", "slug": "for-sleep" },
+    "narratorName": "Elena Rostova", "style": "guided", "coverUrl": "…",
+    "audio": { "fileName": "letting-go-of-the-day.m4a", "sizeBytes": 13002342, "codec": "AAC", "bitrateKbps": 128, "durationSeconds": 860, "previewUrl": "…signed, 15 min…" }
+  },
+  "breathing": null
+}
+```
+
+For breathing, `meditation` is null and `breathing` is `{ subtitle, pattern, sessionLengthsMinutes, iconUrl }`. `audio` is null until a file is uploaded. `previewUrl` is signed for 15 minutes regardless of any subscription.
+
+### `POST /admin/practices` and `PATCH /admin/practices/:id`
+
+Create (201) with a `type`; edit with any subset of the fields (`type` can't change). Both return `{ practice: <detail>, replacedFeatured: { id, title } | null }`.
+
+| Field | Meditation | Breathing | Rules |
+|---|---|---|---|
+| `title` | required on create | required on create | 1–60 chars |
+| `description` | ✓ | ✓ | ≤ 240 |
+| `status` | ✓ | ✓ | `draft` / `published` |
+| `isFeatured`, `isRecommended` | ✓ | ✓ | booleans |
+| `categoryId` | required on create | — | an existing category |
+| `narratorName` | ✓ | — | ≤ 100 |
+| `style` | ✓ (`guided` default) | — | `guided` / `unguided` |
+| `subtitle` | — | ✓ | ≤ 60 |
+| `inhaleSec`, `exhaleSec` | — | required on create | integers 1–60 |
+| `holdInSec`, `holdOutSec` | — | ✓ (default 0 = skip) | integers 0–60 |
+
+- **Publishing:** a meditation needs uploaded audio **and** a cover (400 `Upload the audio…` / `Add a cover image…`); a breathing exercise needs nothing more. `publishedAt` is set on the first publish only. Unpublishing (`status: "draft"`) is always allowed.
+- **Featured:** only one practice (of either type) is featured. Turning it on un-features the current one in the same transaction and returns it as `replacedFeatured` ("Turning this on replaced *A softer morning*"). **Recommended** is a plain toggle.
+- Fields of the other type are 400.
+
+### `DELETE /admin/practices/:id`
+
+Soft delete: sets `deletedAt`, clears `isFeatured` and `isRecommended`. The practice disappears from the Studio and the app; favorites and history keep it.
+
+### `POST /admin/practices/bulk`
+
+`{ "action": "publish" | "unpublish" | "delete", "ids": ["…"] }` (1–100 ids) →
+
+```json
+{ "action": "publish", "updated": ["…"], "skipped": [{ "id": "…", "reason": "needs_audio" }] }
+```
+
+Runs in one transaction; rows that can't take the action are skipped, not failed. Reasons: `not_found`, `needs_audio`, `needs_cover` (publish), `already_published`, `already_draft`.
+
+### Files
+
+Multipart, one file per request; each returns the practice detail. The old file is deleted only after the new one is saved and referenced; a rejected upload leaves the current file in place.
+
+| Endpoint | Field | Accepts | Errors |
+|---|---|---|---|
+| `PUT /admin/practices/:id/audio` (meditation) | `audio` | M4A / MP3 / AAC, checked by magic bytes and ffprobe, up to 200 MB (`AUDIO_MAX_UPLOAD_MB`). Duration, codec and bitrate are read from the file; the original file name is kept for display | 400 not audio / unreadable, 413 too large |
+| `PUT /admin/practices/:id/cover` (meditation) | `cover` | JPG / PNG ≥ 1200×1500, ≤ 15 MB → stored as a 1200×1500 (4:5) JPEG under `public/covers` | 400, 413 |
+| `PUT /admin/practices/:id/icon` (breathing) | `icon` | SVG (sanitized; square `viewBox`) or square PNG ≥ 96 px, ≤ 1 MB → `public/breathing-icons` | 400, 413 |
+
+### Audit log
+
+Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId`, `action`, `changes` as `{ field: { from, to } }`), one per kind of change:
+
+| Action | When |
+|---|---|
+| `created` | created (`changes.after` = initial fields) |
+| `published` / `unpublished` | status changed (single or bulk) |
+| `featured` / `unfeatured` | Featured on/off (the replaced practice gets `unfeatured` with `replacedBy`) |
+| `recommended` / `unrecommended` | Recommended on/off |
+| `description_edited` | description changed |
+| `moved_category` | meditation category changed (also "Move sessions & delete") |
+| `edited` | title, narrator, style, subtitle or pattern changed (categories: name, description, colour, order) |
+| `audio_uploaded`, `cover_replaced`, `icon_replaced` | file uploads |
+| `deleted` | soft delete (single or bulk), category deleted |
+| `user_blocked` / `user_unblocked` | `/admin/users/:id/status` |
+
 ## Rate limits
 
 Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit, admin forgot-password shares the forgot-password limit and admin reset-password the OTP-verify limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.

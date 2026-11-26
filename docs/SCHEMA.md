@@ -231,6 +231,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 - `{ 'meditation.categoryId': 1, publishedAt: -1 }`: covers SPEC's `meditation_details(category_id)` and "newest first" inside a category
 
 **App query rule:** every app-facing query filters `{ status: 'published', deletedAt: null }`. Duration filters use `meditation.durationSeconds` (`< 600` / `>= 600`).
+**Publish rule:** a meditation can be published only with `meditation.audioUrl` and `imageUrl` (cover) set; breathing needs nothing beyond its required pattern. `publishedAt` is set on the first publish only. Unpublishing is always allowed.
 **On delete: soft delete only** (`deletedAt = now`, and unset `isFeatured` / `isRecommended`), so favorites and history keep working. A hard delete is never exposed (SPEC RESTRICT from practice_sessions). Every admin write appends an `audit_logs` entry.
 
 ---
@@ -398,7 +399,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | adminId | ObjectId → Admin | | SET NULL on admin delete |
 | entityType | enum `practice, category, user` | ✓ | |
 | entityId | ObjectId | ✓ | **no `ref`**: logs outlive the entity |
-| action | String | ✓ | values from an `AUDIT_ACTION` constant: `created, published, unpublished, audio_uploaded, cover_replaced, description_edited, moved_category, featured, deleted, user_blocked, user_deleted` |
+| action | String | ✓ | values from an `AUDIT_ACTION` constant: `created, published, unpublished, audio_uploaded, cover_replaced, description_edited, moved_category, featured, deleted, user_blocked, user_deleted`, plus `edited` (other fields), `unfeatured`, `recommended`, `unrecommended`, `icon_replaced`, `user_unblocked` |
 | changes | Mixed | | before/after of changed fields |
 | createdAt | timestamp (no updatedAt) | | |
 

@@ -20,3 +20,5 @@ process.env.ADMIN_EMAIL = 'owner@romu.test';
 process.env.ADMIN_PASSWORD = 'owner-pass-123';
 process.env.APPLE_CLIENT_IDS = 'app.romu.ios';
 process.env.GOOGLE_CLIENT_IDS = 'romu-android.apps.googleusercontent.com';
+// Small limit so the oversized-audio test doesn't need a 200 MB file.
+process.env.AUDIO_MAX_UPLOAD_MB = '1';

@@ -20,7 +20,8 @@ export const PUBLISHED_FILTER = {
 // "Under 10 min" / "10 min +" filters
 export const SHORT_PRACTICE_MAX_SECONDS = 600;
 
-// Session lengths offered for breathing exercises
+// Session lengths offered for every breathing exercise (one shared list, not
+// per exercise: the Studio's per-exercise toggle was dropped from the design).
 export const BREATHING_LENGTH_MINUTES = [1, 3, 5] as const;
 
 // Admin field limits
