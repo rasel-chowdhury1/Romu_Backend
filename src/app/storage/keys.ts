@@ -4,7 +4,8 @@ import { randomUUID } from 'crypto';
 // private/ → only through signed URLs (meditation audio)
 export const MEDIA_FOLDERS = {
   avatars: 'public/avatars',
-  practiceImages: 'public/practices',
+  covers: 'public/covers', // meditation covers
+  breathingIcons: 'public/breathing-icons',
   categoryIcons: 'public/categories',
   audio: 'private/audio',
 } as const;

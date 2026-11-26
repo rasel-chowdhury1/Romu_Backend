@@ -8,10 +8,11 @@ const handleMulterError = (err: MulterError): TGenericErrorResponse => {
 
   switch (err.code) {
     case 'LIMIT_FILE_SIZE':
-      errorSources = [
-        { path: 'file', message: 'File size is too large. Maximum is 5MB.' },
-      ];
-      break;
+      return {
+        statusCode: 413,
+        message: 'The file is too large',
+        errorSources: [{ path: err.field ?? 'file', message: 'The file is larger than this upload allows' }],
+      };
     case 'LIMIT_UNEXPECTED_FILE':
       errorSources = [
         { path: 'file', message: 'Too many files uploaded. Only one allowed.' },

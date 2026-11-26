@@ -1,5 +1,7 @@
 import fs from 'fs/promises';
+import { createWriteStream } from 'fs';
 import path from 'path';
+import { pipeline } from 'stream/promises';
 import { StorageSaveInput, StorageService } from './storage.interface';
 import { assertStorageKey, isPublicKey } from './keys';
 
@@ -25,7 +27,17 @@ export class LocalStorage implements StorageService {
   async save({ key, body }: StorageSaveInput) {
     const target = this.filePath(key);
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, body, { flag: 'wx' }); // never overwrite
+    if (Buffer.isBuffer(body)) {
+      await fs.writeFile(target, body, { flag: 'wx' }); // never overwrite
+      return { key };
+    }
+    try {
+      await pipeline(body, createWriteStream(target, { flags: 'wx' }));
+    } catch (err) {
+      // Don't leave a partial file behind (unless the key already existed).
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') await fs.rm(target, { force: true });
+      throw err;
+    }
     return { key };
   }
 

@@ -1,8 +1,13 @@
-// Media storage used by every upload (avatars now, admin covers/icons/audio
-// later). The DB stores object keys; URLs are built when serializing.
+import { Readable } from 'stream';
+
+// Media storage used by every upload (avatars, covers, icons, audio). The DB
+// stores object keys; URLs are built when serializing.
 export interface StorageSaveInput {
   key: string;
-  body: Buffer;
+  // A stream for large files (audio), so they're never held in memory.
+  body: Buffer | Readable;
+  // Required with a stream (S3 needs the length up front).
+  contentLength?: number;
   contentType: string;
   cacheControl: string;
 }

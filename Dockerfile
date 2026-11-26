@@ -18,9 +18,15 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- runtime ----
 FROM node:22-bookworm-slim
+# ffprobe reads uploaded audio (duration, codec, bitrate). Debian's build gets
+# security updates; the ffprobe-static npm binary is for local dev only.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     PORT=5000 \
-    LOG_TO_FILE=false
+    LOG_TO_FILE=false \
+    FFPROBE_PATH=/usr/bin/ffprobe
 WORKDIR /app
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules

@@ -26,13 +26,19 @@ export class S3Storage implements StorageService {
     private readonly publicBaseUrl: string,
   ) {}
 
-  async save({ key, body, contentType, cacheControl }: StorageSaveInput) {
+  async save({ key, body, contentLength, contentType, cacheControl }: StorageSaveInput) {
     assertStorageKey(key);
+    if (!Buffer.isBuffer(body) && contentLength === undefined) {
+      throw new Error('S3 uploads from a stream need contentLength');
+    }
+    // A single streamed PutObject (up to 5 GB): the file is read from disk as
+    // it is sent, never buffered whole.
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
         Key: key,
         Body: body,
+        ContentLength: Buffer.isBuffer(body) ? body.length : contentLength,
         ContentType: contentType,
         CacheControl: cacheControl,
       }),

@@ -1,3 +1,5 @@
+import { createReadStream } from 'fs';
+import { stat } from 'fs/promises';
 import config from '../config';
 import { deleteFile } from '../utils/deleteFile';
 import { StorageService } from './storage.interface';
@@ -27,6 +29,20 @@ export const getStorage = (): StorageService => {
 export const saveMedia = async (folder: MediaFolder, extension: string, body: Buffer, contentType: string) => {
   const key = newKey(folder, extension);
   await getStorage().save({ key, body, contentType, cacheControl: cacheControlFor(key) });
+  return key;
+};
+
+// Streams a file from disk (e.g. a temp upload) under a fresh unique key.
+export const saveMediaFile = async (folder: MediaFolder, extension: string, filePath: string, contentType: string) => {
+  const key = newKey(folder, extension);
+  const { size } = await stat(filePath);
+  await getStorage().save({
+    key,
+    body: createReadStream(filePath),
+    contentLength: size,
+    contentType,
+    cacheControl: cacheControlFor(key),
+  });
   return key;
 };
 

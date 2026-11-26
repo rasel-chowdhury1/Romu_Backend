@@ -78,6 +78,12 @@ export default {
   apple_require_nonce: process.env.APPLE_REQUIRE_NONCE === 'true',
   // Premium gating (SPEC §10 "free vs premium" is open); off unless "true"
   enforce_premium: process.env.ENFORCE_PREMIUM === 'true',
+  // ffprobe binary for reading uploaded audio. Production: a patched system
+  // ffprobe (the Docker image sets /usr/bin/ffprobe). Unset: the
+  // ffprobe-static dev dependency (local dev and tests).
+  ffprobe_path: process.env.FFPROBE_PATH,
+  // Max meditation audio upload (MB)
+  audio_max_upload_mb: Number(process.env.AUDIO_MAX_UPLOAD_MB) || 200,
   // Comma-separated resolvers; unset = the OS resolver
   dns_servers: list(process.env.DNS_SERVERS),
   // false in containers: log to stdout only

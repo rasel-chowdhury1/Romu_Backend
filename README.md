@@ -57,11 +57,24 @@ Uploads go through `src/app/storage` and the database stores **object keys** (`p
 
 | Prefix | Contents | Served |
 |---|---|---|
-| `public/` | avatars, practice covers, category and breathing icons | directly from `PUBLIC_MEDIA_BASE_URL` |
+| `public/` | `avatars/`, `covers/` (meditations), `breathing-icons/`, `categories/` | directly from `PUBLIC_MEDIA_BASE_URL` |
 | `private/` | meditation audio | only via presigned GET URLs, valid 15 min, made per request for users who pass the premium check |
 
 - `STORAGE_DRIVER=local` (default): files under `UPLOAD_DIR`, served by the API at `/media`. **Dev and tests only**: private files are not protected.
 - `STORAGE_DRIVER=s3`: AWS S3, or Cloudflare R2 / MinIO with `S3_ENDPOINT`. Needs `S3_BUCKET`, `S3_REGION` (default `eu-central-1`), `PUBLIC_MEDIA_BASE_URL` and credentials (`S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, or an IAM role).
+
+Upload checks (all by content, never by file name or declared type):
+
+| Upload | Accepted | Stored as |
+|---|---|---|
+| Avatar | JPG/PNG, ≥ 200×200, 10 MB | 400×400 JPEG |
+| Meditation cover | JPG/PNG, ≥ 1200×1500, 15 MB | centre-cropped 1200×1500 (4:5) JPEG |
+| Breathing / category icon | SVG (sanitized: no scripts, handlers, `foreignObject`, links, `<use>`, animations or external references; square `viewBox`) or square PNG ≥ 96 px, 1 MB | SVG, or PNG (≤ 512 px) |
+| Meditation audio | M4A/MP3/AAC by magic bytes **and** ffprobe (container and codec must match), up to `AUDIO_MAX_UPLOAD_MB` (200) | as uploaded under `private/audio`; duration, codec and bitrate read with ffprobe |
+
+Audio is streamed to a temp file (never held in memory), checked, streamed to storage, and the temp file is deleted when the response ends, whatever happened. Images are re-encoded with `sharp`, which drops EXIF and other metadata.
+
+**ffprobe:** set `FFPROBE_PATH` to a maintained binary in production (the Docker image installs Debian's `ffmpeg` package and sets `/usr/bin/ffprobe`). Without it the app falls back to the `ffprobe-static` dev dependency, an ffprobe 4.0.2 build from 2018 that's fine for tests but shouldn't parse untrusted uploads in production.
 
 Bucket policy: keep Block Public Access on for everything except this policy, which makes only `public/` readable (replace `romu-media`):
 
