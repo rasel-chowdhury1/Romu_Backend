@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./**/node_modules/**)",
+      "Read(./**/dist/**)",
+      "Read(./**/build/**)",
+      "Read(./**/.next/**)",
+      "Read(./**/.turbo/**)",
+      "Read(./**/.expo/**)",
+      "Read(./**/coverage/**)",
+      "Read(./**/android/app/build/**)",
+      "Read(./**/ios/Pods/**)",
+      "Read(./**/.dart_tool/**)",
+      "Read(./**/.flutter-plugins*)",
+      "Read(./**/ios/Flutter/ephemeral/**)",
+      "Read(./**/linux/flutter/ephemeral/**)",
+      "Read(./**/windows/flutter/ephemeral/**)",
+      "Read(./**/macos/Flutter/ephemeral/**)",
+      "Read(./**/logs/**)",
+      "Read(./**/*.log)",
+      "Read(./**/*.min.js)",
+      "Read(./**/*.map)",
+      "Read(./**/pnpm-lock.yaml)",
+      "Read(./**/package-lock.json)",
+      "Read(./**/yarn.lock)",
+      "Read(./**/pubspec.lock)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.*.local)",
+      "Read(./**/.env.development)",
+      "Read(./**/.env.production)",
+      "Read(./**/.env.staging)",
+      "Read(./**/.env.test)"
+    ]
+  }
+}

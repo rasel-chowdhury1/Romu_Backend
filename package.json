@@ -12,6 +12,9 @@
     "test": "jest",
     "seed": "ts-node --transpile-only src/app/DB/seed.ts",
     "migrate:admins": "ts-node --transpile-only src/app/DB/migrateAdmins.ts",
+    "migrate:rehash-owner": "ts-node --transpile-only src/app/DB/rehashOwnerAdmin.ts",
+    "migrate:rehash-owner:apply": "ts-node --transpile-only src/app/DB/rehashOwnerAdmin.ts --apply",
+    "check:bcrypt-costs": "ts-node --transpile-only src/app/DB/bcryptCostReport.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "start:prod": "node ./dist/server.js"
   },

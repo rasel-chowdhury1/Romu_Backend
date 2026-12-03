@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { model, Schema } from 'mongoose';
-import config from '../../config';
+import { hashSecret } from '../../utils/passwordHash';
 import {
   TNotificationPreferences,
   TSocialAccount,
@@ -115,10 +115,7 @@ userSchema.index({ emailVerifiedAt: 1, createdAt: 1 });
 
 userSchema.pre('save', async function (next) {
   if (this.isModified('password') && this.password) {
-    this.password = await bcrypt.hash(
-      this.password,
-      Number(config.bcrypt_salt_rounds),
-    );
+    this.password = await hashSecret(this.password);
   }
   next();
 });

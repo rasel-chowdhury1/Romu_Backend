@@ -1,0 +1,2972 @@
+{
+  "info": {
+    "name": "Romù API: Flutter app & Admin Dashboard",
+    "description": "Romù backend API for the Flutter mobile app and the Content Studio (admin dashboard), focused on subscriptions and billing.\n\nFull contracts: `docs/API.md`. Billing setup and sandbox testing: `docs/BILLING.md`.\n\n**Envelope.** Success: `{ success, statusCode, message, meta?, data }`. Error: `{ success: false, message, errorSources: [{ path, message }] }`.\n\n**Variables.** Set `baseUrl` (e.g. `http://localhost:5000/api/v1`). Log in with **Mobile App → Auth → Log in** to fill `userToken` and `refreshToken`. Use **Admin Dashboard → Admin auth → Log in** to fill `adminToken`. Call **Get billing config** to fill `appAccountToken`.\n\n**Store data.** Billing requests need real store data: `appleSignedTransaction` = StoreKit 2 `Transaction.jwsRepresentation`, `googlePurchaseToken` = Play Billing purchase token. Without valid store credentials on the server, verify answers 400 / 503.\n\nExample responses were recorded from the running backend with the store APIs mocked; tokens are redacted.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "natasha@example.com",
+      "type": "string"
+    },
+    {
+      "key": "userPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "signupToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "appAccountToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "appleSignedTransaction",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "googlePurchaseToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "practiceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@romu.app",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Mobile App (Flutter)",
+      "description": "Endpoints used by the Flutter app. Auth: `Authorization: Bearer {{userToken}}` (app user).",
+      "item": [
+        {
+          "name": "Auth",
+          "description": "App user sign-in. The access token lasts 15 minutes; refresh with `POST /auth/refresh`. Send it as `Authorization: Bearer {{userToken}}` on every `/app/*` call.",
+          "item": [
+            {
+              "name": "Sign up (step 1: email OTP)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const b = pm.response.json(); if (b.success) pm.collectionVariables.set('signupToken', b.data);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/create",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "create"
+                  ]
+                },
+                "description": "Creates an unverified account and emails a 6-digit code. `data` is a short-lived **signup token**: send it as the Bearer token of step 2. Password: 8+ characters, a number and a capital letter. `Accept-Language` sets the initial language (en/lt). Rate limit: 10 / 15 min per IP.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Natasha\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 OTP sent",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/users/create",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "users",
+                        "create"
+                      ]
+                    },
+                    "description": "Creates an unverified account and emails a 6-digit code. `data` is a short-lived **signup token**: send it as the Bearer token of step 2. Password: 8+ characters, a number and a capital letter. `Accept-Language` sets the initial language (en/lt). Rate limit: 10 / 15 min per IP.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Natasha\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Check email for OTP\",\n  \"data\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Sign up (step 2: verify OTP)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.success && body.data && body.data.accessToken) {",
+                      "  pm.collectionVariables.set('userToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{signupToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/create-user-verify-otp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "create-user-verify-otp"
+                  ]
+                },
+                "description": "Verifies the emailed code and signs the user in. Auth: the signup token from step 1 (not an access token). Returns `{ user, accessToken, refreshToken, deviceId }`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"otp\": \"123456\",\n  \"device\": {\n    \"platform\": \"ios\",\n    \"model\": \"iPhone 15\",\n    \"osVersion\": \"19.2\",\n    \"appVersion\": \"1.0.0\"\n  },\n  \"timezone\": \"Europe/Vilnius\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Signed up",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{signupToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/users/create-user-verify-otp",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "users",
+                        "create-user-verify-otp"
+                      ]
+                    },
+                    "description": "Verifies the emailed code and signs the user in. Auth: the signup token from step 1 (not an access token). Returns `{ user, accessToken, refreshToken, deviceId }`.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"otp\": \"123456\",\n  \"device\": {\n    \"platform\": \"ios\",\n    \"model\": \"iPhone 15\",\n    \"osVersion\": \"19.2\",\n    \"appVersion\": \"1.0.0\"\n  },\n  \"timezone\": \"Europe/Vilnius\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User create successfully\",\n  \"data\": {\n    \"user\": {\n      \"_id\": \"6b0bcc517a69c885603560a5\",\n      \"name\": \"Natasha\",\n      \"email\": \"natasha@example.com\",\n      \"emailVerifiedAt\": \"2026-11-29T06:55:13.787Z\",\n      \"avatarUrl\": \"\",\n      \"language\": \"en\",\n      \"timezone\": \"UTC\",\n      \"status\": \"active\",\n      \"blockedAt\": null,\n      \"socialAccounts\": [],\n      \"notificationPreferences\": {\n        \"dailyReminder\": true,\n        \"reminderTime\": \"21:00\",\n        \"reminderDays\": 31,\n        \"streakReminders\": true,\n        \"newSessions\": true,\n        \"weeklyRecap\": false,\n        \"billing\": true,\n        \"productNews\": false\n      },\n      \"stats\": {\n        \"currentStreak\": 0,\n        \"bestStreak\": 0,\n        \"lastPracticeDate\": null,\n        \"totalSessions\": 0,\n        \"totalSeconds\": 0\n      },\n      \"createdAt\": \"2026-11-29T06:55:13.676Z\",\n      \"updatedAt\": \"2026-11-29T06:55:13.788Z\",\n      \"__v\": 0\n    },\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\",\n    \"refreshToken\": \"<opaque refresh token>\",\n    \"deviceId\": \"6b0bcc517a69c885603560af\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Log in",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.success && body.data && body.data.accessToken) {",
+                      "  pm.collectionVariables.set('userToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email + password (verified accounts only). `device`, `rememberMe` (90-day instead of 30-day refresh token) and `timezone` are optional. Saves `userToken` / `refreshToken`. Rate limit: 10 / 15 min per IP.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"device\": {\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  },\n  \"timezone\": \"Europe/Vilnius\",\n  \"rememberMe\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Logged in",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/auth/login",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "login"
+                      ]
+                    },
+                    "description": "Email + password (verified accounts only). `device`, `rememberMe` (90-day instead of 30-day refresh token) and `timezone` are optional. Saves `userToken` / `refreshToken`. Rate limit: 10 / 15 min per IP.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"device\": {\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  },\n  \"timezone\": \"Europe/Vilnius\",\n  \"rememberMe\": false\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Logged in successfully\",\n  \"data\": {\n    \"user\": {\n      \"_id\": \"6b0bcc517a69c885603560a5\",\n      \"name\": \"Natasha\",\n      \"email\": \"natasha@example.com\",\n      \"emailVerifiedAt\": \"2026-11-29T06:55:13.787Z\",\n      \"avatarUrl\": \"\",\n      \"language\": \"en\",\n      \"timezone\": \"Europe/Vilnius\",\n      \"status\": \"active\",\n      \"blockedAt\": null,\n      \"socialAccounts\": [],\n      \"notificationPreferences\": {\n        \"dailyReminder\": true,\n        \"reminderTime\": \"21:00\",\n        \"reminderDays\": 31,\n        \"streakReminders\": true,\n        \"newSessions\": true,\n        \"weeklyRecap\": false,\n        \"billing\": true,\n        \"productNews\": false\n      },\n      \"stats\": {\n        \"currentStreak\": 0,\n        \"bestStreak\": 0,\n        \"lastPracticeDate\": null,\n        \"totalSessions\": 0,\n        \"totalSeconds\": 0\n      },\n      \"createdAt\": \"2026-11-29T06:55:13.676Z\",\n      \"updatedAt\": \"2026-11-29T06:55:13.802Z\",\n      \"__v\": 0,\n      \"lastActiveAt\": \"2026-11-29T06:55:13.801Z\"\n    },\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\",\n    \"refreshToken\": \"<opaque refresh token>\",\n    \"deviceId\": \"6b0bcc517a69c885603560b6\"\n  }\n}"
+                },
+                {
+                  "name": "400 Wrong password",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/auth/login",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "login"
+                      ]
+                    },
+                    "description": "Email + password (verified accounts only). `device`, `rememberMe` (90-day instead of 30-day refresh token) and `timezone` are optional. Saves `userToken` / `refreshToken`. Rate limit: 10 / 15 min per IP.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"device\": {\n    \"platform\": \"android\",\n    \"appVersion\": \"1.0.0\"\n  },\n  \"timezone\": \"Europe/Vilnius\",\n  \"rememberMe\": false\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Password does not match\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Password does not match\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Sign in with Apple / Google",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.success && body.data && body.data.accessToken) {",
+                      "  pm.collectionVariables.set('userToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/social",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "social"
+                  ]
+                },
+                "description": "Signs up, signs in or links by verified email. `provider`: `apple` | `google`. Returns `{ user, accessToken, refreshToken, deviceId, isNewUser }` (201 for a new account, 200 otherwise). No recorded example: it needs a real identity token.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"provider\": \"apple\",\n  \"idToken\": \"<identity token from Sign in with Apple / Google>\",\n  \"nonce\": \"<raw nonce (Apple)>\",\n  \"name\": \"Natasha\",\n  \"device\": {\n    \"platform\": \"ios\"\n  },\n  \"timezone\": \"Europe/Vilnius\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Refresh tokens",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.success && body.data && body.data.accessToken) {",
+                      "  pm.collectionVariables.set('userToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Rotates the refresh token: store **both** returned tokens. A refresh token reused after rotation (outside a 10 s grace window) signs the user out everywhere.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 New token pair",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/auth/refresh",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "refresh"
+                      ]
+                    },
+                    "description": "Rotates the refresh token: store **both** returned tokens. A refresh token reused after rotation (outside a 10 s grace window) signs the user out everywhere.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Tokens refreshed successfully\",\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\",\n    \"refreshToken\": \"<opaque refresh token>\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Log out",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Revokes the current session. Access tokens of that session stop working immediately."
+              },
+              "response": [
+                {
+                  "name": "200 Logged out",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/auth/logout",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "auth",
+                        "logout"
+                      ]
+                    },
+                    "description": "Revokes the current session. Access tokens of that session stop working immediately."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Logged out successfully\",\n  \"data\": null\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Billing (subscriptions)",
+          "description": "Apple StoreKit 2 and Google Play Billing purchases. All endpoints need `Authorization: Bearer {{userToken}}` (app user). See docs/API.md Part A and docs/BILLING.md.",
+          "item": [
+            {
+              "name": "Get billing config (plans + appAccountToken)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const b = pm.response.json(); if (b.success) pm.collectionVariables.set('appAccountToken', b.data.appAccountToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/config",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "config"
+                  ]
+                },
+                "description": "Paywall plans, product IDs per store, trial length and the user's **appAccountToken** (UUID, created on the first call, never changes). Pass it with every purchase: StoreKit 2 `.appAccountToken(UUID)`, Play Billing `setObfuscatedAccountId(...)`."
+              },
+              "response": [
+                {
+                  "name": "200 Config",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/config",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "config"
+                      ]
+                    },
+                    "description": "Paywall plans, product IDs per store, trial length and the user's **appAccountToken** (UUID, created on the first call, never changes). Pass it with every purchase: StoreKit 2 `.appAccountToken(UUID)`, Play Billing `setObfuscatedAccountId(...)`."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Billing config\",\n  \"data\": {\n    \"currency\": \"EUR\",\n    \"trialDays\": 7,\n    \"plans\": [\n      {\n        \"plan\": \"monthly\",\n        \"productId\": \"romu_monthly\",\n        \"price\": 11.99,\n        \"period\": \"month\",\n        \"apple\": {\n          \"productId\": \"romu_monthly\"\n        },\n        \"google\": {\n          \"productId\": \"romu_monthly\",\n          \"basePlanId\": \"monthly\",\n          \"freeTrialOfferId\": \"free-trial-7d\"\n        }\n      },\n      {\n        \"plan\": \"yearly\",\n        \"productId\": \"romu_yearly\",\n        \"price\": 59.99,\n        \"period\": \"year\",\n        \"apple\": {\n          \"productId\": \"romu_yearly\"\n        },\n        \"google\": {\n          \"productId\": \"romu_yearly\",\n          \"basePlanId\": \"yearly\",\n          \"freeTrialOfferId\": \"free-trial-7d\"\n        },\n        \"pricePerMonth\": 5,\n        \"savePercent\": 58\n      }\n    ],\n    \"appAccountToken\": \"40b59fd3-ef1e-40c1-964b-84df2a8d881f\"\n  }\n}"
+                },
+                {
+                  "name": "401 No token",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/config",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "config"
+                      ]
+                    },
+                    "description": "Paywall plans, product IDs per store, trial length and the user's **appAccountToken** (UUID, created on the first call, never changes). Pass it with every purchase: StoreKit 2 `.appAccountToken(UUID)`, Play Billing `setObfuscatedAccountId(...)`."
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Authorization token is missing\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Authorization token is missing\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Verify purchase (Apple StoreKit 2)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "verify"
+                  ]
+                },
+                "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Trial started",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Purchase verified\",\n  \"data\": {\n    \"pending\": false,\n    \"subscription\": {\n      \"plan\": \"monthly\",\n      \"status\": \"trial\",\n      \"store\": \"apple\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2026-12-05T08:00:00.000Z\",\n      \"renewsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"trial\": {\n        \"day\": 2,\n        \"days\": 7,\n        \"endsAt\": \"2026-12-05T08:00:00.000Z\"\n      },\n      \"price\": {\n        \"amountCents\": 1199,\n        \"currency\": \"EUR\",\n        \"period\": \"month\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "200 Paid (active)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Purchase verified\",\n  \"data\": {\n    \"pending\": false,\n    \"subscription\": {\n      \"plan\": \"monthly\",\n      \"status\": \"active\",\n      \"store\": \"apple\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2026-12-24T06:55:14.017Z\",\n      \"renewsAt\": \"2026-12-24T06:55:14.017Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 1199,\n        \"currency\": \"EUR\",\n        \"period\": \"month\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "400 Missing signedTransaction",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Validation Error\",\n  \"errorSources\": [\n    {\n      \"path\": \"signedTransaction\",\n      \"message\": \"Required\"\n    }\n  ]\n}"
+                },
+                {
+                  "name": "400 Invalid signature",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"We couldn't verify this purchase: Apple signature verification failed (VERIFICATION_FAILURE)\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"We couldn't verify this purchase: Apple signature verification failed (VERIFICATION_FAILURE)\"\n    }\n  ]\n}"
+                },
+                {
+                  "name": "409 Another account's purchase",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"This purchase belongs to another Romù account\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"This purchase belongs to another Romù account\"\n    }\n  ]\n}"
+                },
+                {
+                  "name": "502 Store unreachable",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Gateway",
+                  "code": 502,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"The store could not be reached. Please try again.\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"The store could not be reached. Please try again.\"\n    }\n  ]\n}"
+                },
+                {
+                  "name": "503 Billing not configured",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send right after a successful purchase (and for every `Transaction.updates` item). `signedTransaction` = `Transaction.jwsRepresentation` (StoreKit 2 only).\n\nThe server verifies the JWS (Apple root CA chain, bundle ID), reads the current state from the App Store Server API and saves it. Call `transaction.finish()` after a 200.\n\n- **200** `{ pending: false, subscription }`\n- **400** validation error, invalid signature, other app, unknown product\n- **409** made from another Romù account / without our appAccountToken\n- **502** store unreachable (retry) · **503** billing not configured on the server",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransaction\": \"{{appleSignedTransaction}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Service Unavailable",
+                  "code": 503,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Purchases are not available right now\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Purchases are not available right now\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Verify purchase (Google Play)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/verify",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "verify"
+                  ]
+                },
+                "description": "Send for each `PURCHASED` purchase from `onPurchasesUpdated`. `productId` is optional (checked when sent).\n\nThe server reads `purchases.subscriptionsv2` and acknowledges the purchase (required within 3 days).\n\n- **200** verified · **202** `{ pending: true }` (payment still pending; send again later)\n- **400** Google doesn't know the token for our package, wrong product\n- **409** made from another Romù account / without our obfuscatedAccountId",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"google\",\n  \"purchaseToken\": \"{{googlePurchaseToken}}\",\n  \"productId\": \"romu_monthly\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Verified",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send for each `PURCHASED` purchase from `onPurchasesUpdated`. `productId` is optional (checked when sent).\n\nThe server reads `purchases.subscriptionsv2` and acknowledges the purchase (required within 3 days).\n\n- **200** verified · **202** `{ pending: true }` (payment still pending; send again later)\n- **400** Google doesn't know the token for our package, wrong product\n- **409** made from another Romù account / without our obfuscatedAccountId",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"google\",\n  \"purchaseToken\": \"{{googlePurchaseToken}}\",\n  \"productId\": \"romu_monthly\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Purchase verified\",\n  \"data\": {\n    \"pending\": false,\n    \"subscription\": {\n      \"plan\": \"yearly\",\n      \"status\": \"active\",\n      \"store\": \"google\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2027-09-25T06:55:14.130Z\",\n      \"renewsAt\": \"2027-09-25T06:55:14.130Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": null,\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 5999,\n        \"currency\": \"EUR\",\n        \"period\": \"year\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://play.google.com/store/account/subscriptions?package=app.romu.android&sku=romu_yearly\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "202 Pending payment",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send for each `PURCHASED` purchase from `onPurchasesUpdated`. `productId` is optional (checked when sent).\n\nThe server reads `purchases.subscriptionsv2` and acknowledges the purchase (required within 3 days).\n\n- **200** verified · **202** `{ pending: true }` (payment still pending; send again later)\n- **400** Google doesn't know the token for our package, wrong product\n- **409** made from another Romù account / without our obfuscatedAccountId",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"google\",\n  \"purchaseToken\": \"{{googlePurchaseToken}}\",\n  \"productId\": \"romu_monthly\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Accepted",
+                  "code": 202,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 202,\n  \"message\": \"Purchase pending\",\n  \"data\": {\n    \"pending\": true,\n    \"subscription\": null\n  }\n}"
+                },
+                {
+                  "name": "400 Unknown token",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/verify",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "verify"
+                      ]
+                    },
+                    "description": "Send for each `PURCHASED` purchase from `onPurchasesUpdated`. `productId` is optional (checked when sent).\n\nThe server reads `purchases.subscriptionsv2` and acknowledges the purchase (required within 3 days).\n\n- **200** verified · **202** `{ pending: true }` (payment still pending; send again later)\n- **400** Google doesn't know the token for our package, wrong product\n- **409** made from another Romù account / without our obfuscatedAccountId",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"google\",\n  \"purchaseToken\": \"{{googlePurchaseToken}}\",\n  \"productId\": \"romu_monthly\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"We couldn't verify this purchase: Google Play does not recognise this purchase for our app\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"We couldn't verify this purchase: Google Play does not recognise this purchase for our app\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Restore purchases (Apple)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "restore"
+                  ]
+                },
+                "description": "\"Restore purchases\" on iOS: after `AppStore.sync()`, send the `jwsRepresentation` of `Transaction.currentEntitlements` (max 20). One is enough; the server reads all of the customer's subscriptions and history from Apple. `signedTransactions` may be omitted if the account already has Apple purchases. Purchases of another live Romù account are listed in `skipped` (`other_account`).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"apple\",\n  \"signedTransactions\": [\n    \"{{appleSignedTransaction}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Restored (one skipped)",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/restore",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "restore"
+                      ]
+                    },
+                    "description": "\"Restore purchases\" on iOS: after `AppStore.sync()`, send the `jwsRepresentation` of `Transaction.currentEntitlements` (max 20). One is enough; the server reads all of the customer's subscriptions and history from Apple. `signedTransactions` may be omitted if the account already has Apple purchases. Purchases of another live Romù account are listed in `skipped` (`other_account`).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"apple\",\n  \"signedTransactions\": [\n    \"{{appleSignedTransaction}}\"\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Purchases restored\",\n  \"data\": {\n    \"restored\": 1,\n    \"skipped\": [\n      {\n        \"id\": \"9000000000000001\",\n        \"reason\": \"other_account\"\n      }\n    ],\n    \"subscription\": {\n      \"plan\": \"monthly\",\n      \"status\": \"active\",\n      \"store\": \"apple\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2026-12-24T06:55:14.017Z\",\n      \"renewsAt\": \"2026-12-24T06:55:14.017Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 1199,\n        \"currency\": \"EUR\",\n        \"period\": \"month\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    }\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Restore purchases (Google)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/restore",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "restore"
+                  ]
+                },
+                "description": "\"Restore purchases\" on Android: send all tokens from `queryPurchasesAsync(SUBS)` (max 20). Tokens Google no longer knows come back in `skipped` (`not_found`).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"google\",\n  \"purchaseTokens\": [\n    \"{{googlePurchaseToken}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Restored",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/restore",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "restore"
+                      ]
+                    },
+                    "description": "\"Restore purchases\" on Android: send all tokens from `queryPurchasesAsync(SUBS)` (max 20). Tokens Google no longer knows come back in `skipped` (`not_found`).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"store\": \"google\",\n  \"purchaseTokens\": [\n    \"{{googlePurchaseToken}}\"\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Purchases restored\",\n  \"data\": {\n    \"restored\": 1,\n    \"skipped\": [],\n    \"subscription\": {\n      \"plan\": \"yearly\",\n      \"status\": \"cancelled\",\n      \"store\": \"google\",\n      \"isActive\": true,\n      \"autoRenew\": false,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2027-09-25T06:55:14.184Z\",\n      \"renewsAt\": null,\n      \"endsAt\": \"2027-09-25T06:55:14.184Z\",\n      \"trialEndsAt\": null,\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 5999,\n        \"currency\": \"EUR\",\n        \"period\": \"year\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://play.google.com/store/account/subscriptions?package=app.romu.android&sku=romu_yearly\"\n    }\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get subscription status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/billing/subscription",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "billing",
+                    "subscription"
+                  ]
+                },
+                "description": "Subscription screen. `subscription` is the live one, else the most recent (to show \"Expired\"), else `null`. **Entitlement:** `subscription.isActive === true` means premium."
+              },
+              "response": [
+                {
+                  "name": "200 Active",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/subscription",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "subscription"
+                      ]
+                    },
+                    "description": "Subscription screen. `subscription` is the live one, else the most recent (to show \"Expired\"), else `null`. **Entitlement:** `subscription.isActive === true` means premium."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Subscription\",\n  \"data\": {\n    \"subscription\": {\n      \"plan\": \"monthly\",\n      \"status\": \"active\",\n      \"store\": \"apple\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2026-12-24T06:55:14.017Z\",\n      \"renewsAt\": \"2026-12-24T06:55:14.017Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 1199,\n        \"currency\": \"EUR\",\n        \"period\": \"month\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    }\n  }\n}"
+                },
+                {
+                  "name": "200 No subscription",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/billing/subscription",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "billing",
+                        "subscription"
+                      ]
+                    },
+                    "description": "Subscription screen. `subscription` is the live one, else the most recent (to show \"Expired\"), else `null`. **Entitlement:** `subscription.isActive === true` means premium."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Subscription\",\n  \"data\": {\n    \"subscription\": null\n  }\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Premium entitlement",
+          "description": "There is no separate entitlement endpoint: use `subscription.isActive` from **Get subscription status** or **Get profile**. The server enforces premium only on `GET /app/practices/:id` and only when `ENFORCE_PREMIUM=true` (403 otherwise).",
+          "item": [
+            {
+              "name": "Get profile (includes live subscription)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "profile"
+                  ]
+                },
+                "description": "Profile screen. `subscription` is the **live** subscription summary or `null` (expired ones are not shown here; use Get subscription status)."
+              },
+              "response": [
+                {
+                  "name": "200 Profile",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/profile",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "profile"
+                      ]
+                    },
+                    "description": "Profile screen. `subscription` is the **live** subscription summary or `null` (expired ones are not shown here; use Get subscription status)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Profile fetched successfully\",\n  \"data\": {\n    \"name\": \"Natasha\",\n    \"email\": \"natasha@example.com\",\n    \"avatarUrl\": null,\n    \"language\": \"en\",\n    \"memberSince\": \"2026-11-29T06:55:13.676Z\",\n    \"stats\": {\n      \"currentStreak\": 0,\n      \"bestStreak\": 0,\n      \"totalSessions\": 0,\n      \"totalMinutes\": 0\n    },\n    \"subscription\": {\n      \"plan\": \"monthly\",\n      \"status\": \"active\",\n      \"store\": \"apple\",\n      \"isActive\": true,\n      \"autoRenew\": true,\n      \"startedAt\": \"2026-11-28T08:00:00.000Z\",\n      \"currentPeriodEnd\": \"2026-12-24T06:55:14.017Z\",\n      \"renewsAt\": \"2026-12-24T06:55:14.017Z\",\n      \"endsAt\": null,\n      \"trialEndsAt\": \"2026-12-05T08:00:00.000Z\",\n      \"trial\": null,\n      \"price\": {\n        \"amountCents\": 1199,\n        \"currency\": \"EUR\",\n        \"period\": \"month\"\n      },\n      \"environment\": \"production\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    }\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get practice detail (premium-gated)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/app/practices/{{practiceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "app",
+                    "practices",
+                    "{{practiceId}}"
+                  ]
+                },
+                "description": "The only premium-gated response (it contains the 15-minute signed audio URL). With `ENFORCE_PREMIUM=true` users without a live subscription get **403**; while it is off (default) everyone gets 200."
+              },
+              "response": [
+                {
+                  "name": "200 Premium user",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/practices/{{practiceId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "practices",
+                        "{{practiceId}}"
+                      ]
+                    },
+                    "description": "The only premium-gated response (it contains the 15-minute signed audio URL). With `ENFORCE_PREMIUM=true` users without a live subscription get **403**; while it is off (default) everyone gets 200."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Practice fetched successfully\",\n  \"data\": {\n    \"id\": \"6b0bcc527a69c88560356137\",\n    \"type\": \"meditation\",\n    \"title\": \"Letting go of the day\",\n    \"imageUrl\": null,\n    \"durationSeconds\": 860,\n    \"pattern\": null,\n    \"subtitle\": null,\n    \"narratorName\": \"Elena Rostova\",\n    \"category\": {\n      \"id\": \"6b0bcc527a69c88560356135\",\n      \"name\": \"For sleep\",\n      \"slug\": \"for-sleep\",\n      \"color\": null\n    },\n    \"description\": \"\",\n    \"isFavorite\": false,\n    \"style\": \"guided\",\n    \"audio\": {\n      \"url\": null,\n      \"durationSeconds\": 860,\n      \"codec\": null,\n      \"bitrateKbps\": null,\n      \"sizeBytes\": null\n    },\n    \"sessionLengthsMinutes\": null,\n    \"publishedAt\": \"2026-11-29T06:55:14.235Z\"\n  }\n}"
+                },
+                {
+                  "name": "403 No subscription (ENFORCE_PREMIUM=true)",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/app/practices/{{practiceId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "app",
+                        "practices",
+                        "{{practiceId}}"
+                      ]
+                    },
+                    "description": "The only premium-gated response (it contains the 15-minute signed audio URL). With `ENFORCE_PREMIUM=true` users without a live subscription get **403**; while it is off (default) everyone gets 200."
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"A Romù subscription is required\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"A Romù subscription is required\"\n    }\n  ]\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Account",
+          "description": "Account deletion and its subscription warning.",
+          "item": [
+            {
+              "name": "Delete account",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{userToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Deletes the account and its data (hard delete). Subscriptions and payments are kept without the user (tax records). The store subscription is **not** cancelled: when one is still renewing, `data.warning` explains that the user must cancel it in the App Store / Google Play. Otherwise `{ subscription: null, warning: null }`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm\": \"DELETE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Deleted, with store warning",
+                  "originalRequest": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{userToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/users/me",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "users",
+                        "me"
+                      ]
+                    },
+                    "description": "Deletes the account and its data (hard delete). Subscriptions and payments are kept without the user (tax records). The store subscription is **not** cancelled: when one is still renewing, `data.warning` explains that the user must cancel it in the App Store / Google Play. Otherwise `{ subscription: null, warning: null }`.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"confirm\": \"DELETE\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Account deleted\",\n  \"data\": {\n    \"subscription\": {\n      \"store\": \"apple\",\n      \"plan\": \"monthly\",\n      \"renewsAt\": \"2026-12-24T06:55:14.017Z\",\n      \"manageUrl\": \"https://apps.apple.com/account/subscriptions\"\n    },\n    \"warning\": \"Your subscription is billed by Apple. Deleting the account does not cancel it: cancel it in the App Store to stop future charges.\"\n  }\n}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin Dashboard",
+      "description": "Content Studio endpoints. Auth: `Authorization: Bearer {{adminToken}}` (admin).",
+      "item": [
+        {
+          "name": "Admin auth",
+          "description": "Content Studio admins (separate from app users). The access token (15 min) is in the body; the refresh token is an **httpOnly cookie** `romu_admin_rt` (Path `/api/v1/admin/auth`), which Postman keeps in its cookie jar. App tokens are rejected on admin routes (401) and admin tokens on app routes.",
+          "item": [
+            {
+              "name": "Log in",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const b = pm.response.json(); if (b.success) pm.collectionVariables.set('adminToken', b.data.accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "`keepSignedIn: true` = 30-day session and persistent cookie; otherwise 12 h. Saves `adminToken`. Same 401 for unknown email and wrong password; 403 for a deactivated admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"keepSignedIn\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Signed in",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/auth/login",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "auth",
+                        "login"
+                      ]
+                    },
+                    "description": "`keepSignedIn: true` = 30-day session and persistent cookie; otherwise 12 h. Saves `adminToken`. Same 401 for unknown email and wrong password; 403 for a deactivated admin.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"keepSignedIn\": true\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Set-Cookie",
+                      "value": "romu_admin_rt=<opaque refresh token>; Max-Age=2592000; Path=/api/v1/admin/auth; Expires=Tue, 29 Dec 2026 06:55:14 GMT; HttpOnly; SameSite=Lax"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Signed in successfully\",\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\",\n    \"admin\": {\n      \"id\": \"6b0bcc527a69c8856035615e\",\n      \"name\": \"Amanda\",\n      \"email\": \"admin@romu.app\",\n      \"role\": \"owner\",\n      \"lastLoginAt\": \"2026-11-29T06:55:14.404Z\",\n      \"lastLoginCity\": null\n    }\n  }\n}"
+                },
+                {
+                  "name": "401 Wrong credentials",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/auth/login",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "auth",
+                        "login"
+                      ]
+                    },
+                    "description": "`keepSignedIn: true` = 30-day session and persistent cookie; otherwise 12 h. Saves `adminToken`. Same 401 for unknown email and wrong password; 403 for a deactivated admin.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"keepSignedIn\": true\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Invalid email or password\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Invalid email or password\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Refresh session (cookie)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const b = pm.response.json(); if (b.success) pm.collectionVariables.set('adminToken', b.data.accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "No body; uses the `romu_admin_rt` cookie and rotates it. Returns `{ accessToken, admin }`. Browsers must send credentials (`credentials: 'include'`) from an origin in `CORS_ORIGINS`."
+              },
+              "response": [
+                {
+                  "name": "200 Refreshed",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/auth/refresh",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "auth",
+                        "refresh"
+                      ]
+                    },
+                    "description": "No body; uses the `romu_admin_rt` cookie and rotates it. Returns `{ accessToken, admin }`. Browsers must send credentials (`credentials: 'include'`) from an origin in `CORS_ORIGINS`."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Set-Cookie",
+                      "value": "romu_admin_rt=<opaque refresh token>; Max-Age=2592000; Path=/api/v1/admin/auth; Expires=Tue, 29 Dec 2026 06:55:14 GMT; HttpOnly; SameSite=Lax"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Session refreshed\",\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>\",\n    \"admin\": {\n      \"id\": \"6b0bcc527a69c8856035615e\",\n      \"name\": \"Amanda\",\n      \"email\": \"admin@romu.app\",\n      \"role\": \"owner\",\n      \"lastLoginAt\": \"2026-11-29T06:55:14.404Z\",\n      \"lastLoginCity\": null\n    }\n  }\n}"
+                },
+                {
+                  "name": "401 No cookie",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/auth/refresh",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "auth",
+                        "refresh"
+                      ]
+                    },
+                    "description": "No body; uses the `romu_admin_rt` cookie and rotates it. Returns `{ accessToken, admin }`. Browsers must send credentials (`credentials: 'include'`) from an origin in `CORS_ORIGINS`."
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Set-Cookie",
+                      "value": "romu_admin_rt=; Path=/api/v1/admin/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Not signed in\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Not signed in\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Log out",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Revokes the session in the cookie and clears it. Always 200."
+              },
+              "response": [
+                {
+                  "name": "200 Signed out",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/auth/logout",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "auth",
+                        "logout"
+                      ]
+                    },
+                    "description": "Revokes the session in the cookie and clears it. Always 200."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    },
+                    {
+                      "key": "Set-Cookie",
+                      "value": "romu_admin_rt=; Path=/api/v1/admin/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Signed out\",\n  \"data\": null\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Subscription plans (read-only)",
+          "description": "Settings page → Subscription plans.",
+          "item": [
+            {
+              "name": "Get subscription plans",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/settings/plans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "settings",
+                    "plans"
+                  ]
+                },
+                "description": "Static plan config (prices, trial, product IDs per store). Read-only (`editable: false`): real prices are set in App Store Connect / Play Console. The monthly price is still an open product question (SPEC §10)."
+              },
+              "response": [
+                {
+                  "name": "200 Plans",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{adminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/settings/plans",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "settings",
+                        "plans"
+                      ]
+                    },
+                    "description": "Static plan config (prices, trial, product IDs per store). Read-only (`editable: false`): real prices are set in App Store Connect / Play Console. The monthly price is still an open product question (SPEC §10)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Subscription plans\",\n  \"data\": {\n    \"currency\": \"EUR\",\n    \"trialDays\": 7,\n    \"plans\": [\n      {\n        \"plan\": \"monthly\",\n        \"productId\": \"romu_monthly\",\n        \"price\": 11.99,\n        \"period\": \"month\",\n        \"apple\": {\n          \"productId\": \"romu_monthly\"\n        },\n        \"google\": {\n          \"productId\": \"romu_monthly\",\n          \"basePlanId\": \"monthly\",\n          \"freeTrialOfferId\": \"free-trial-7d\"\n        }\n      },\n      {\n        \"plan\": \"yearly\",\n        \"productId\": \"romu_yearly\",\n        \"price\": 59.99,\n        \"period\": \"year\",\n        \"apple\": {\n          \"productId\": \"romu_yearly\"\n        },\n        \"google\": {\n          \"productId\": \"romu_yearly\",\n          \"basePlanId\": \"yearly\",\n          \"freeTrialOfferId\": \"free-trial-7d\"\n        },\n        \"pricePerMonth\": 5,\n        \"savePercent\": 58\n      }\n    ],\n    \"editable\": false\n  }\n}"
+                },
+                {
+                  "name": "401 App user token",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{adminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/settings/plans",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "settings",
+                        "plans"
+                      ]
+                    },
+                    "description": "Static plan config (prices, trial, product IDs per store). Read-only (`editable: false`): real prices are set in App Store Connect / Play Console. The monthly price is still an open product question (SPEC §10)."
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Invalid or expired token\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Invalid or expired token\"\n    }\n  ]\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Users",
+          "description": "Basic Users page. The list does **not** include subscription data yet (pending, see the Billing folder).",
+          "item": [
+            {
+              "name": "List users",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/users?searchTerm=jonas&page=1&limit=10&sort=-createdAt&status=active",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "searchTerm",
+                      "value": "jonas",
+                      "description": "Search in name and email (case-insensitive, literal)"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Default 1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10",
+                      "description": "Default 10"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "-createdAt",
+                      "description": "Field(s), comma-separated; `-` for descending. Default -createdAt"
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "Any other user field filters by case-insensitive match, e.g. status=blocked",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "App users with `meta { page, limit, total, totalPage }`."
+              },
+              "response": [
+                {
+                  "name": "200 Users",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{adminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/users?searchTerm=jonas&page=1&limit=10&sort=-createdAt&status=active",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "users"
+                      ],
+                      "query": [
+                        {
+                          "key": "searchTerm",
+                          "value": "jonas",
+                          "description": "Search in name and email (case-insensitive, literal)"
+                        },
+                        {
+                          "key": "page",
+                          "value": "1",
+                          "description": "Default 1"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "10",
+                          "description": "Default 10"
+                        },
+                        {
+                          "key": "sort",
+                          "value": "-createdAt",
+                          "description": "Field(s), comma-separated; `-` for descending. Default -createdAt"
+                        },
+                        {
+                          "key": "status",
+                          "value": "active",
+                          "description": "Any other user field filters by case-insensitive match, e.g. status=blocked",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "App users with `meta { page, limit, total, totalPage }`."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Users fetched successfully\",\n  \"meta\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPage\": 1\n  },\n  \"data\": [\n    {\n      \"_id\": \"6b0bcc527a69c88560356107\",\n      \"name\": \"\",\n      \"email\": \"jonas@example.com\",\n      \"emailVerifiedAt\": \"2026-11-29T06:55:14.095Z\",\n      \"avatarUrl\": \"\",\n      \"language\": \"en\",\n      \"timezone\": \"UTC\",\n      \"status\": \"active\",\n      \"blockedAt\": null,\n      \"socialAccounts\": [],\n      \"notificationPreferences\": {\n        \"dailyReminder\": true,\n        \"reminderTime\": \"21:00\",\n        \"reminderDays\": 31,\n        \"streakReminders\": true,\n        \"newSessions\": true,\n        \"weeklyRecap\": false,\n        \"billing\": true,\n        \"productNews\": false\n      },\n      \"stats\": {\n        \"currentStreak\": 0,\n        \"bestStreak\": 0,\n        \"lastPracticeDate\": null,\n        \"totalSessions\": 0,\n        \"totalSeconds\": 0\n      },\n      \"createdAt\": \"2026-11-29T06:55:14.084Z\",\n      \"updatedAt\": \"2026-11-29T06:55:14.118Z\",\n      \"lastActiveAt\": \"2026-11-29T06:55:14.109Z\",\n      \"appAccountToken\": \"e87725e1-1caf-4574-a28d-a955e4a5918c\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Block / unblock user",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/users/{{userId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users",
+                    "{{userId}}",
+                    "status"
+                  ]
+                },
+                "description": "`status`: `blocked` | `active`. Blocking signs the user out everywhere. **Billing is unaffected** (the store subscription keeps running). Audited (`user_blocked` / `user_unblocked`).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"blocked\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "200 Blocked",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{adminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/admin/users/{{userId}}/status",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "users",
+                        "{{userId}}",
+                        "status"
+                      ]
+                    },
+                    "description": "`status`: `blocked` | `active`. Blocking signs the user out everywhere. **Billing is unaffected** (the store subscription keeps running). Audited (`user_blocked` / `user_unblocked`).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"status\": \"blocked\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json; charset=utf-8"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"User status updated successfully\",\n  \"data\": {\n    \"id\": \"6b0bcc527a69c88560356107\",\n    \"status\": \"blocked\",\n    \"blockedAt\": \"2026-11-29T06:55:14.482Z\"\n  }\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Billing & subscriptions (PENDING: not implemented)",
+          "description": "**No admin billing endpoints exist yet.** Nothing in this folder can be called. It lists what the dashboard needs:\n\n- Subscription overview / statistics (subscribed, on trial, Users page tabs, Overview \"Users last 30 days\")\n- Subscription listing with filters (plan, status, store, joined) and a subscription detail (user modal: plan, trial, renews / ends, store, first charge, device)\n- Payment history (Earnings page: payments list, search, store / type / month filters, CSV export)\n- Earnings summary (gross, store fees, net, refunds per month)\n\nWhat exists internally: subscriptions and payments are stored (see docs/SCHEMA.md); `paymentService.earningsSummary({ from, to })` aggregates **production** payments per currency (sandbox excluded) but has **no route**. Subscriptions have no admin write endpoints by design (managed by Apple/Google).",
+          "item": []
+        }
+      ]
+    },
+    {
+      "name": "Store webhooks (server-to-server, reference)",
+      "description": "Called by Apple and Google, not by the apps or the dashboard. Authenticated by signature, not by a user token; not rate-limited. They cannot be exercised with hand-written payloads (signatures are verified).",
+      "item": [
+        {
+          "name": "Apple App Store Server Notifications V2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/apple",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "apple"
+              ]
+            },
+            "description": "Verifies the signed payload (Apple root CA chain, bundle ID), stores it in `store_notifications` (deduplicated by `notificationUUID`), answers 200 and processes it right after. 400 for an invalid signature or another app.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signedPayload\": \"<JWS from Apple>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Received",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/apple",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "apple"
+                  ]
+                },
+                "description": "Verifies the signed payload (Apple root CA chain, bundle ID), stores it in `store_notifications` (deduplicated by `notificationUUID`), answers 200 and processes it right after. 400 for an invalid signature or another app.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"signedPayload\": \"<JWS from Apple>\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Received\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "200 Duplicate",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/apple",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "apple"
+                  ]
+                },
+                "description": "Verifies the signed payload (Apple root CA chain, bundle ID), stores it in `store_notifications` (deduplicated by `notificationUUID`), answers 200 and processes it right after. 400 for an invalid signature or another app.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"signedPayload\": \"<JWS from Apple>\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Already received\",\n  \"data\": null\n}"
+            },
+            {
+              "name": "400 Invalid signature",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/apple",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "apple"
+                  ]
+                },
+                "description": "Verifies the signed payload (Apple root CA chain, bundle ID), stores it in `store_notifications` (deduplicated by `notificationUUID`), answers 200 and processes it right after. 400 for an invalid signature or another app.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"signedPayload\": \"<JWS from Apple>\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Apple signature verification failed (VERIFICATION_FAILURE)\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Apple signature verification failed (VERIFICATION_FAILURE)\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Google Play RTDN (Pub/Sub push)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer <Google-signed OIDC token>"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "google"
+              ]
+            },
+            "description": "Pub/Sub push. The OIDC bearer token must match `GOOGLE_PUBSUB_AUDIENCE` and `GOOGLE_PUBSUB_SERVICE_ACCOUNT` (401 otherwise). Deduplicated by `messageId`; the subscription is always re-read from Google.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": {\n    \"data\": \"<base64 RTDN JSON>\",\n    \"messageId\": \"1234567890\"\n  },\n  \"subscription\": \"projects/<project>/subscriptions/<push-subscription>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "401 Bad Pub/Sub token",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer <Google-signed OIDC token>"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/webhooks/google",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "webhooks",
+                    "google"
+                  ]
+                },
+                "description": "Pub/Sub push. The OIDC bearer token must match `GOOGLE_PUBSUB_AUDIENCE` and `GOOGLE_PUBSUB_SERVICE_ACCOUNT` (401 otherwise). Deduplicated by `messageId`; the subscription is always re-read from Google.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": {\n    \"data\": \"<base64 RTDN JSON>\",\n    \"messageId\": \"1234567890\"\n  },\n  \"subscription\": \"projects/<project>/subscriptions/<push-subscription>\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Invalid Pub/Sub token\",\n  \"errorSources\": [\n    {\n      \"path\": \"\",\n      \"message\": \"Invalid Pub/Sub token\"\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

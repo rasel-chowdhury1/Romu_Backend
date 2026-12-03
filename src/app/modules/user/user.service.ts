@@ -11,7 +11,6 @@ import { subscriptionService } from '../subscription/subscription.service'
 import { auditLogService } from '../auditLog/auditLog.service'
 import { AUDIT_ACTION } from '../auditLog/auditLog.constants'
 import { TUserCreate } from './user.interface'
-import QueryBuilder from '../../builder/QueryBuilder'
 import mongoose, { Types } from 'mongoose'
 import { Language, OnboardingGoal } from './user.constants'
 import { deleteMedia, toPublicMediaUrl } from '../../storage'
@@ -298,23 +297,6 @@ const getMyProfile  = async (userId: string) => {
   return result && { ...result, avatarUrl: toPublicMediaUrl(result.avatarUrl) }
 }
 
-const getAllUsers = async (query: Record<string, unknown>) => {
-  const userQuery = new QueryBuilder(
-    User.find(),
-    query
-  )
-    .search(['name', 'email'])
-    .filter()
-    .sort()
-    .paginate()
-    .fields();
-
-  const result = await userQuery.modelQuery;
-  const meta = await userQuery.countTotal();
-
-  return { meta, result };
-};
-
 export const userService = {
   createUserToken,
   otpVerifyAndCreateUser,
@@ -324,5 +306,4 @@ export const userService = {
   deleteAccount,
   deleteOwnAccount,
   getMyProfile,
-  getAllUsers,
 }

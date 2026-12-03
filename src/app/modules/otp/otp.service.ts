@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import AppError from '../../error/AppError';
 import config from '../../config';
 import { generateOtp } from '../../utils/otpGenerator';
+import { hashSecret } from '../../utils/passwordHash';
 import { otpSendEmail } from '../../utils/eamilNotifiacation';
 import { TOKEN_PURPOSE, verifyToken } from '../../utils/tokenManage';
 import { User } from '../user/user.model';
@@ -47,7 +48,7 @@ const issueCode = async ({
     userId,
     purpose,
     targetEmail,
-    codeHash: await bcrypt.hash(code, Number(config.bcrypt_salt_rounds)),
+    codeHash: await hashSecret(code),
     sentAt: now,
     expiresAt,
   });

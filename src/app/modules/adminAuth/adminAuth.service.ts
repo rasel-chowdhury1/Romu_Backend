@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import httpStatus from 'http-status';
 import AppError from '../../error/AppError';
+import { hashSecret, upgradePasswordHash } from '../../utils/passwordHash';
 import { Admin } from '../admin/admin.model';
 import { TAdmin } from '../admin/admin.interface';
 import { adminSessionService, TAdminClient } from '../adminSession/adminSession.service';
@@ -16,7 +18,9 @@ export const toAdminJson = (admin: TAdmin) => ({
 });
 
 // Compared against when the email is unknown, so both failures take as long.
-const DUMMY_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8DQGHPkU6Ff1Bd0NqvJYwGqYV4N6W2';
+// Made at the configured cost (once per process) so its timing matches real hashes.
+let dummyHash: Promise<string> | undefined;
+const getDummyHash = () => (dummyHash ??= hashSecret(crypto.randomBytes(16).toString('hex')));
 
 const invalidCredentials = () => new AppError(httpStatus.UNAUTHORIZED, 'Invalid email or password');
 
@@ -26,8 +30,13 @@ const login = async (
 ) => {
   const admin = await Admin.findOne({ email: payload.email.toLowerCase().trim() }).select('+password');
 
-  const passwordOk = await Admin.isPasswordMatched(payload.password, admin?.password ?? DUMMY_HASH);
+  const passwordOk = await Admin.isPasswordMatched(payload.password, admin?.password ?? (await getDummyHash()));
   if (!admin || !passwordOk) throw invalidCredentials();
+
+  // Verified: move an old-cost hash to BCRYPT_SALT_ROUNDS (same password).
+  // Before the session is created, so it completes even if the client
+  // (e.g. the dashboard proxy) has already given up waiting.
+  await upgradePasswordHash(admin, payload.password, `admin ${admin._id}`);
 
   // Only revealed to someone who knows the password.
   if (!admin.isActive) {

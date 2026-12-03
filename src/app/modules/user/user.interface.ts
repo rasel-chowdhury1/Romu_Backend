@@ -1,4 +1,4 @@
-import { Model, Types } from 'mongoose';
+import { HydratedDocument, Model, Types } from 'mongoose';
 import {
   Language,
   OnboardingGoal,
@@ -62,12 +62,13 @@ export interface TUser extends TUserCreate {
   updatedAt: Date;
 }
 
+// The lookups return documents (with +password), not lean objects.
 export interface UserModel extends Model<TUser> {
-  isUserExist(email: string): Promise<TUser | null>;
+  isUserExist(email: string): Promise<HydratedDocument<TUser> | null>;
 
-  isUserActive(email: string): Promise<TUser | null>;
+  isUserActive(email: string): Promise<HydratedDocument<TUser> | null>;
 
-  IsUserExistById(id: string): Promise<TUser | null>;
+  IsUserExistById(id: string): Promise<HydratedDocument<TUser> | null>;
 
   isPasswordMatched(
     plainTextPassword: string,

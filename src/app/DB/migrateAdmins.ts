@@ -4,9 +4,9 @@
 // account-deletion cascade) and drops `role` from every user. Idempotent:
 // a second run finds nothing to do.
 import crypto from 'crypto';
-import bcrypt from 'bcrypt';
 import mongoose, { Types } from 'mongoose';
 import config from '../config';
+import { hashSecret } from '../utils/passwordHash';
 import { Admin } from '../modules/admin/admin.model';
 import { ADMIN_ROLE } from '../modules/admin/admin.constants';
 import { User } from '../modules/user/user.model';
@@ -32,8 +32,7 @@ type LegacyAdmin = {
 
 // A bcrypt hash nobody knows: for legacy admins without a password (social
 // sign-in only). They set one through "Forgot password?".
-const unusableHash = () =>
-  bcrypt.hash(crypto.randomBytes(32).toString('hex'), Number(config.bcrypt_salt_rounds) || 10);
+const unusableHash = () => hashSecret(crypto.randomBytes(32).toString('hex'));
 
 export const migrateAdmins = async (): Promise<AdminMigrationSummary> => {
   // `role` is no longer in the User schema: read the raw collection.

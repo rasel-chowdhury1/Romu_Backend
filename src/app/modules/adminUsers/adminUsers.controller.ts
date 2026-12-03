@@ -2,16 +2,18 @@ import httpStatus from 'http-status';
 import catchAsync from '../../utils/catchAsync';
 import sendResponse from '../../utils/sendResponse';
 import { userService } from '../user/user.service';
+import { adminUsersService } from './adminUsers.service';
 
+// Allow-listed rows only (adminUsers.serializer); the query is validated strictly.
 const listUsers = catchAsync(async (req, res) => {
-  const { meta, result } = await userService.getAllUsers(req.query);
+  const { meta, data } = await adminUsersService.listUsers(req.query);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
     message: 'Users fetched successfully',
     meta,
-    data: result,
+    data,
   });
 });
 

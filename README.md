@@ -142,6 +142,7 @@ docker run --env-file .env.production -p 5000:5000 romu-api
 - **Memory:** geo-IP for "last sign-in from Vilnius" loads ~150 MB into RAM on the first admin login; set `GEOIP_ENABLED=false` on small instances. Its data is as current as the installed `geoip-lite` version (refreshing it needs a free MaxMind licence key; see the package's `updatedb` script).
 - **Audio:** the image includes Debian's `ffmpeg` (for `ffprobe`) and sets `FFPROBE_PATH`. Audio uploads go to a temp file in `os.tmpdir()` first, so give the container enough temporary disk for `AUDIO_MAX_UPLOAD_MB` × concurrent uploads.
 - **Phase 9a rollout:** run `npm run migrate:admins` once (it is idempotent) so admins stored as users move to `admins`.
+- **Password hashing cost:** `BCRYPT_SALT_ROUNDS=12` (10–14; the server warns at startup outside that range, and uses 12 if it's unset). Each +1 doubles the time: 20 took about 53 s per sign-in. Hashes record their own cost, so changing the value never invalidates a password. After a successful sign-in the password is re-hashed at the new cost (admins and app users). To upgrade the owner admin without depending on that first sign-in, run `npm run migrate:rehash-owner` (a dry run, the default), then `npm run migrate:rehash-owner:apply`. In the Docker image, run `node dist/app/DB/rehashOwnerAdmin.js [--apply]`. It only re-hashes after `ADMIN_PASSWORD` verifies against the stored hash, and never changes the password.
 - **DNS:** don't set `DNS_SERVERS` in containers or VPCs; it overrides the OS resolver and breaks private DNS. It exists only for dev networks that can't resolve `mongodb+srv` SRV records.
 
 ## Scripts
@@ -155,5 +156,7 @@ docker run --env-file .env.production -p 5000:5000 romu-api
 | `npm run typecheck` | `tsc` for `src` and `tests` |
 | `npm run seed` | Idempotent sample data: 4 categories, the meditations and breathing exercises from the designs, the English privacy policy (design text), and the owner admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (8+ chars, optional `ADMIN_NAME`). Never overwrites existing documents |
 | `npm run migrate:admins` | One-off, idempotent: copies legacy `users` with `role: 'admin'` into `admins` as owners (same password), deletes those users with the account cascade and unsets `role` on every user. Run it once when deploying Phase 9a |
+| `npm run migrate:rehash-owner` / `migrate:rehash-owner:apply` | **Dry run by default**; `:apply` (`--apply`) writes. Idempotent: if the owner admin's (`ADMIN_EMAIL`) hash isn't at `BCRYPT_SALT_ROUNDS`, verifies `ADMIN_PASSWORD` against it and re-hashes the same password. Never changes the password; exits 2 if `ADMIN_PASSWORD` doesn't match. In the image: `node dist/app/DB/rehashOwnerAdmin.js [--apply]` |
+| `npm run check:bcrypt-costs` | **Read-only:** prints `NODE_ENV`, the DB host/name (no credentials), the bcrypt cost in use and how many admin/user/OTP hashes use each cost. In the image: `node dist/app/DB/bcryptCostReport.js`. See [docs/BCRYPT_MIGRATION.md](docs/BCRYPT_MIGRATION.md) |
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run prettier` | Format `src/` |

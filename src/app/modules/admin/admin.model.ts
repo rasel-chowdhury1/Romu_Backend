@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { model, Schema } from 'mongoose';
-import config from '../../config';
+import { hashSecret } from '../../utils/passwordHash';
 import { AdminModel, TAdmin } from './admin.interface';
 import { ADMIN_ROLE } from './admin.constants';
 
@@ -27,7 +27,7 @@ adminSchema.index({ email: 1 }, { unique: true });
 
 adminSchema.pre('save', async function (next) {
   if (this.isModified('password') && this.password) {
-    this.password = await bcrypt.hash(this.password, Number(config.bcrypt_salt_rounds));
+    this.password = await hashSecret(this.password);
   }
   next();
 });

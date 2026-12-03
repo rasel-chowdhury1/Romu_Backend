@@ -50,3 +50,8 @@ venv/
 env/
 .vercel
 config.bat
+
+# Added for Claude Code / build hygiene
+.next/
+.expo/
+coverage/

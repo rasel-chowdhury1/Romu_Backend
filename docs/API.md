@@ -1,20 +1,399 @@
 # Romù API
 
-Base URL: `{BACKEND_URL}/api/v1`. Every response uses one envelope:
+API contracts for the two clients of this backend:
+
+- **[Part A: Flutter Mobile App](#part-a-flutter-mobile-app-integration)**: authentication, subscriptions (Apple StoreKit 2, Google Play Billing), entitlement, and the other app endpoints.
+- **[Part B: Admin Dashboard (Content Studio)](#part-b-admin-dashboard-integration)**: admin authentication, subscriptions and earnings (mostly **pending**), users, content management.
+
+Postman collection: [`postman/DoctorDost_API.postman_collection.json`](../postman/DoctorDost_API.postman_collection.json) (mobile billing, entitlement and admin endpoints with recorded example responses). Store setup and sandbox testing: [BILLING.md](BILLING.md).
+
+**Status legend:** ✅ implemented · ⏳ pending (not implemented: no route exists yet).
+
+## Conventions
+
+**Base URL:** `{BACKEND_URL}/api/v1` (local: `http://localhost:5000/api/v1`). Store webhooks are under the same prefix.
+
+**Success envelope**
 
 ```json
-{ "success": true, "statusCode": 200, "message": "…", "meta": { … }, "data": { … } }
+{ "success": true, "statusCode": 200, "message": "…", "meta": { "page": 1, "limit": 10, "total": 42, "totalPage": 5 }, "data": { } }
 ```
 
-Errors: `{ "success": false, "message": "…", "errorSources": [{ "path": "…", "message": "…" }] }`. Validation errors are 400; a value that must be unique and is taken (e.g. an email) is 409.
+`meta` is present only on paginated lists.
 
-Auth: send `Authorization: Bearer <accessToken>`. Access tokens last 15 minutes; get a new pair from `POST /auth/refresh`. Sign-in endpoints are summarised in the [README](../README.md#app-auth-in-short). Signup and social sign-up read `Accept-Language` to set the account's initial language (`en` or `lt`, default `en`).
+**Error envelope** (no `statusCode` field; use the HTTP status)
 
-Media URLs: image fields (`imageUrl`, `iconUrl`, `avatarUrl`) are ready-to-use URLs (CDN in production). Audio URLs are signed and expire after **15 minutes**: fetch the practice detail again to get a new one rather than storing it.
+```json
+{ "success": false, "message": "Validation Error", "errorSources": [{ "path": "signedTransaction", "message": "Required" }] }
+```
 
-## App content (`/app`)
+**Headers**
 
-All `/app` endpoints need a signed-in app user (admin tokens are rejected; the Studio previews through its own endpoints). They only ever return practices that are **published and not deleted**; anything else behaves as if it doesn't exist (404 or absent from lists).
+| Header | When |
+|---|---|
+| `Content-Type: application/json` | every request with a body (except multipart uploads) |
+| `Authorization: Bearer <accessToken>` | every authenticated request (app user token for `/app/*` and `/users/me`; admin token for `/admin/*`) |
+| `Accept-Language: lt-LT,en;q=0.8` | optional: initial language at sign-up; content language for help / legal |
+
+**Common status codes**
+
+| Code | Meaning |
+|---|---|
+| 200 / 201 / 202 | OK / created / accepted (Google purchase pending) |
+| 400 | validation error (`message: "Validation Error"`) or a business rule (`message` explains) |
+| 401 | missing token (`Authorization token is missing`), session revoked / expired, wrong kind of token |
+| 403 | app routes: invalid or expired access token, including an admin token (`Invalid or expired token`); blocked account (`This account is blocked`); premium required; unverified email at login |
+| 404 | not found (also unknown routes: `API Not Found !!`) |
+| 409 | conflict: value already taken, purchase belongs to another account |
+| 413 | upload too large |
+| 429 | rate limited |
+| 502 / 503 | app store unreachable / billing not configured on the server |
+
+**Media URLs:** image fields (`imageUrl`, `iconUrl`, `avatarUrl`, `coverUrl`) are ready-to-use URLs (CDN in production). Audio URLs are signed and expire after **15 minutes**: fetch the detail again instead of storing them.
+
+---
+
+# Part A: Flutter Mobile App Integration
+
+## A1. Authentication ✅
+
+App users only; admin tokens are rejected on every app route.
+
+**Tokens:** the **access token** (JWT) lasts **15 minutes**. Send it as `Authorization: Bearer <accessToken>`. The **refresh token** is opaque and lasts 30 days, or 90 with `rememberMe: true`. It is single-use: every refresh returns a new pair, and you must store both.
+
+**On 401 / 403 from an app route:** call `POST /auth/refresh` once, retry the request, and send the user to sign-in if the refresh fails too.
+
+Sign-in endpoints accept an optional client context:
+
+```json
+{
+  "device": { "deviceId": "<from a previous sign-in>", "platform": "ios" | "android", "model": "iPhone 15", "osVersion": "19.2", "appVersion": "1.0.0", "pushToken": "<FCM token or null>" },
+  "rememberMe": false,
+  "timezone": "Europe/Vilnius"
+}
+```
+
+### `POST /users/create`: sign up, step 1
+
+No auth. Body `{ "name": "Natasha", "email": "natasha@example.com", "password": "Secret123" }`. `name` is optional (1–100). The password needs 8+ characters, a number and a capital letter.
+
+Creates an unverified account and emails a 6-digit code. `data` is a short-lived **signup token** (a string); send it as the Bearer token of step 2.
+
+```json
+{ "success": true, "statusCode": 200, "message": "Check email for OTP", "data": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>" }
+```
+
+Errors: 400 validation; 400 `User already exist!!` for a verified email. Rate limit: 10 / 15 min per IP.
+
+### `POST /users/create-user-verify-otp`: sign up, step 2
+
+Auth: `Bearer <signup token>`. Body `{ "otp": "123456", "device": {…}, "rememberMe": false, "timezone": "…" }` (client context optional). Returns `{ user, accessToken, refreshToken, deviceId }`, the same shape as login. Codes allow 5 attempts. Resend with `PATCH /otp/resend-otp` (3 / 15 min).
+
+### `POST /auth/login`
+
+No auth. Body `{ "email", "password", …client context }`.
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Logged in successfully",
+  "data": {
+    "user": { "_id": "6b0bcc517a69c885603560a5", "name": "Natasha", "email": "natasha@example.com", "emailVerifiedAt": "2026-11-29T06:55:13.787Z", "language": "en", "timezone": "Europe/Vilnius", "status": "active", "…": "…" },
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>",
+    "refreshToken": "<opaque refresh token>",
+    "deviceId": "6b0bcc517a69c885603560b6"
+  }
+}
+```
+
+Errors:
+- **400** `User not found` (also returned for a blocked account) / `Password does not match`.
+- **403** `Please verify your email before logging in`.
+
+Rate limit: 10 / 15 min per IP.
+
+### `POST /auth/social`: Apple / Google sign-in
+
+No auth. Body `{ "provider": "apple" | "google", "idToken": "…", "nonce": "<raw nonce, Apple>", "name": "<Apple first sign-in only>", …client context }`. Signs up, signs in, or links by verified email. Returns `{ user, accessToken, refreshToken, deviceId, isNewUser }` with **201** for a new account, **200** otherwise.
+
+### `POST /auth/refresh`
+
+No auth. Body `{ "refreshToken": "…", "timezone": "Europe/Vilnius" }` (timezone optional) → `{ "accessToken", "refreshToken" }`. **401** for an invalid, expired or already-used token. A token reused outside the 10 s grace window signs the user out on every device.
+
+### `POST /auth/logout`
+
+Auth: app user. Revokes this session (its access tokens stop working at once) and stops pushes to the device. → `200 { "message": "Logged out successfully", "data": null }`.
+
+---
+
+## A2. Subscriptions and billing ✅
+
+Romù Premium is sold only through the App Store and Google Play. The backend:
+- verifies each purchase with the store,
+- keeps the subscription in sync through store server notifications, and
+- tells the app whether the user is premium.
+
+**The app never sends prices or statuses.** It sends only the store's proof of purchase.
+
+```
+1. GET  /app/billing/config      → plans + the user's appAccountToken (UUID)
+2. Store purchase                 with appAccountToken attached
+3. POST /app/billing/verify       → subscription summary (isActive = premium)
+4. Later changes (renewal, cancel, refund) reach the backend through store webhooks:
+   the app just re-reads GET /app/billing/subscription (e.g. on app resume)
+5. "Restore purchases"            → POST /app/billing/restore
+```
+
+### Apple StoreKit 2 purchase flow
+
+**StoreKit 2 only (iOS 15+).** StoreKit 1 receipts are not accepted.
+
+1. Call `GET /app/billing/config` and keep `appAccountToken`.
+2. Buy the product (`romu_monthly` / `romu_yearly`) with that UUID as the **app account token**. In Swift: `product.purchase(options: [.appAccountToken(UUID(uuidString: token)!)])`.
+   - **This is required.** A purchase without it, or with another user's token, is rejected with **409**.
+3. Take the verified transaction's **`jwsRepresentation`** (a JWS string) and `POST /app/billing/verify` `{ "store": "apple", "signedTransaction": "<jws>" }`.
+4. Call `transaction.finish()` once the API answers **200**. On 5xx or a network error, don't finish it: StoreKit redelivers it through `Transaction.updates`.
+5. Listen to `Transaction.updates` while the app runs, and send each item to verify the same way. This covers renewals delivered to the device, Ask to Buy and purchases made on other devices.
+
+> Flutter: with the `in_app_purchase` plugin, enable its StoreKit 2 mode and pass the token as `PurchaseParam.applicationUserName`. Send `purchaseDetails.verificationData.serverVerificationData` as `signedTransaction`. Confirm that your plugin version maps these to StoreKit 2's `appAccountToken` and `jwsRepresentation`; if it doesn't, use a small platform channel. The backend contract above is what matters.
+
+### Google Play Billing purchase flow
+
+1. Call `GET /app/billing/config` and keep `appAccountToken`.
+2. Launch the billing flow for the subscription (`romu_monthly` / `romu_yearly`). Use the offer token of the base plan, or of the `free-trial-7d` offer. Pass `setObfuscatedAccountId(appAccountToken)`; this is **required** (409 otherwise).
+3. For each purchase in `PURCHASED` state, `POST /app/billing/verify` `{ "store": "google", "purchaseToken": "…", "productId": "romu_monthly" }`.
+   - **The server acknowledges the purchase** (Google requires it within 3 days). Acknowledging from the app as well is harmless.
+4. A **202** means the purchase is `PENDING` (e.g. cash payment not completed). Show "pending" and call verify again when Play reports it as purchased.
+
+> Flutter (`in_app_purchase`): pass the token as `PurchaseParam.applicationUserName` (maps to the obfuscated account ID on Android). Send `purchaseDetails.verificationData.serverVerificationData` as `purchaseToken` and `purchaseDetails.productID` as `productId`.
+
+### `GET /app/billing/config`
+
+- **Auth:** app user.
+- **Headers:** `Authorization`.
+- **Status codes:** 200, 401.
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Billing config",
+  "data": {
+    "currency": "EUR",
+    "trialDays": 7,
+    "plans": [
+      {
+        "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month",
+        "apple": { "productId": "romu_monthly" },
+        "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" }
+      },
+      {
+        "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
+        "apple": { "productId": "romu_yearly" },
+        "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
+        "pricePerMonth": 5, "savePercent": 58
+      }
+    ],
+    "appAccountToken": "e87725e1-1caf-4574-a28d-a955e4a5918c"
+  }
+}
+```
+
+- `appAccountToken` is created on the first call and **never changes** for the user.
+- Prices are display prices from server config. The stores charge their own localized prices, so prefer the store's `ProductDetails` price on the paywall.
+
+### `POST /app/billing/verify`
+
+- **Auth:** app user.
+- **Headers:** `Authorization`, `Content-Type: application/json`.
+
+Body (one of):
+
+| Store | Body | Rules |
+|---|---|---|
+| Apple | `{ "store": "apple", "signedTransaction": "<jwsRepresentation>" }` | `signedTransaction` 20–20 000 chars |
+| Google | `{ "store": "google", "purchaseToken": "…", "productId": "romu_monthly" }` | `purchaseToken` 10–2 000 chars; `productId` optional (≤ 100), checked against the purchase when sent |
+
+Unknown fields are rejected (400).
+
+**200** (Apple, free trial started):
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Purchase verified",
+  "data": {
+    "pending": false,
+    "subscription": {
+      "plan": "monthly", "status": "trial", "store": "apple", "isActive": true, "autoRenew": true,
+      "startedAt": "2026-11-28T08:00:00.000Z", "currentPeriodEnd": "2026-12-05T08:00:00.000Z",
+      "renewsAt": "2026-12-05T08:00:00.000Z", "endsAt": null,
+      "trialEndsAt": "2026-12-05T08:00:00.000Z",
+      "trial": { "day": 2, "days": 7, "endsAt": "2026-12-05T08:00:00.000Z" },
+      "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },
+      "environment": "production",
+      "manageUrl": "https://apps.apple.com/account/subscriptions"
+    }
+  }
+}
+```
+
+**202** (Google, payment pending; nothing stored yet):
+
+```json
+{ "success": true, "statusCode": 202, "message": "Purchase pending", "data": { "pending": true, "subscription": null } }
+```
+
+| Status | `message` | When / what to do |
+|---|---|---|
+| 200 | `Purchase verified` | saved; `data.subscription` is the current state |
+| 202 | `Purchase pending` | Google pending payment: retry verify when completed |
+| 400 | `Validation Error` | missing or invalid fields (`errorSources[].path` names the field) |
+| 400 | `We couldn't verify this purchase: …` | invalid signature, another app (bundle ID / package name), unknown product, Google doesn't know the token |
+| 401 / 403 | | not signed in / token expired: refresh and retry |
+| 409 | `This purchase belongs to another Romù account` | made while signed in to another Romù account |
+| 409 | `This purchase was not made from this Romù account` | no `appAccountToken` / obfuscated account ID on the purchase |
+| 502 | `The store could not be reached. Please try again.` | Apple / Google API down: retry later (don't finish the Apple transaction) |
+| 503 | `Purchases are not available right now` | store credentials not configured on the server |
+
+### `POST /app/billing/restore`
+
+- **Auth:** app user.
+- **Headers:** `Authorization`, `Content-Type: application/json`.
+
+Body (one of):
+
+| Store | Body | Notes |
+|---|---|---|
+| Apple | `{ "store": "apple", "signedTransactions": ["<jws>", …] }` | after `AppStore.sync()`, the `jwsRepresentation` of `Transaction.currentEntitlements` (max 20). One is enough: the server reads all of the customer's subscriptions and transaction history from Apple. May be omitted if the account already has Apple purchases. |
+| Google | `{ "store": "google", "purchaseTokens": ["…", …] }` | tokens from `queryPurchasesAsync(SUBS)` (max 20); the user's already-known tokens are re-read too |
+
+The server re-reads every purchase from the store and links the ones that belong to this user. A purchase whose original account was **deleted** can be restored by the new account.
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Purchases restored",
+  "data": {
+    "restored": 1,
+    "skipped": [{ "id": "9000000000000001", "reason": "other_account" }],
+    "subscription": { "plan": "monthly", "status": "active", "store": "apple", "isActive": true, "autoRenew": true, "…": "…" }
+  }
+}
+```
+
+`skipped[].reason`:
+- `other_account`: belongs to another live Romù account.
+- `not_linked`: no account token on the purchase.
+- `not_found`: Google doesn't know the token any more.
+
+Status codes: 200, 400, 401/403, 502, 503 (same meanings as verify).
+
+### `GET /app/billing/subscription`: status and entitlement
+
+- **Auth:** app user.
+- **Status codes:** 200, 401.
+
+Returns the **live** subscription, otherwise the **most recent** one (so the screen can say "Expired"), otherwise `null`:
+
+```json
+{ "success": true, "statusCode": 200, "message": "Subscription", "data": { "subscription": null } }
+```
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Subscription",
+  "data": {
+    "subscription": {
+      "plan": "monthly", "status": "active", "store": "apple", "isActive": true, "autoRenew": true,
+      "startedAt": "2026-11-28T08:00:00.000Z", "currentPeriodEnd": "2026-12-24T06:55:14.017Z",
+      "renewsAt": "2026-12-24T06:55:14.017Z", "endsAt": null,
+      "trialEndsAt": "2026-12-05T08:00:00.000Z", "trial": null,
+      "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },
+      "environment": "production",
+      "manageUrl": "https://apps.apple.com/account/subscriptions"
+    }
+  }
+}
+```
+
+**Subscription summary fields** (same object in verify, restore and `GET /app/profile`):
+
+| Field | Meaning / UI |
+|---|---|
+| `plan` | `monthly` / `yearly` |
+| `status` | `trial`, `active`, `cancelled`, `grace_period`, `expired`, `refunded` (below) |
+| `store` | `apple` / `google` ("Billed through App Store") |
+| `isActive` | **premium entitlement**: `true` while the user has access |
+| `autoRenew` | will it renew |
+| `startedAt` | "Started 12 Mar 2026" |
+| `currentPeriodEnd` | end of the paid / trial / grace period |
+| `renewsAt` | "Renews 12 Oct 2026": set only while active and auto-renewing, else `null` |
+| `endsAt` | "Cancels 4 Jan" / "Ended …": set when it won't renew or has ended, else `null` |
+| `trialEndsAt` | when the free trial ends / ended (`null` if there was no trial) |
+| `trial` | `{ day, days, endsAt }` only while `status = trial` ("Day 2 of 7", counted in the user's timezone), else `null` |
+| `price` | `{ amountCents, currency, period }`: the last charge, else the list price (EUR 11.99 = `1199`) |
+| `environment` | `production` / `sandbox` (TestFlight, sandbox and license-tester purchases) |
+| `manageUrl` | open for "Manage in App Store" / Google Play subscription page |
+
+### Premium entitlement
+
+- **The rule:** a user is premium when `subscription.isActive` is `true`. That means a status of `trial`, `active`, `cancelled` or `grace_period` with `currentPeriodEnd` in the future. Sandbox purchases count too (App Review uses them).
+- **There is no separate entitlement endpoint.** Read `isActive` from `GET /app/billing/subscription`, or from `GET /app/profile`, whose `subscription` is the live summary or `null`.
+- **Server enforcement:** `GET /app/practices/:id` (the only response with the audio URL) is premium-gated **only when** the server has `ENFORCE_PREMIUM=true`. Without a live subscription it then returns **403** `A Romù subscription is required`. While the switch is off (the current default, because free vs premium content is still open in SPEC §10), every signed-in user gets 200.
+
+### Trial, renewal, cancellation and expiration
+
+| Situation | `status` | `isActive` | `autoRenew` | Notes |
+|---|---|---|---|---|
+| Free trial running | `trial` | ✅ | `true` | `trial.day` 1…7; no payment recorded |
+| Trial, user turned auto-renew off | `trial` | ✅ | `false` | stays `trial` until it ends; `renewsAt` null, `endsAt` set |
+| Trial converted / paid period | `active` | ✅ | `true` | first charge = payment `new`, then `renewal` |
+| Auto-renew turned off (paid) | `cancelled` | ✅ until `currentPeriodEnd` | `false` | "Cancels 4 Jan" (`endsAt`) |
+| Renewal failed, in billing grace period | `grace_period` | ✅ | | `currentPeriodEnd` = grace end; the store retries the charge |
+| Period ended / billing retry without grace / Google on hold or paused | `expired` | ❌ | | resubscribing creates or updates a subscription |
+| Refunded / revoked | `refunded` | ❌ | `false` | negative payment recorded |
+
+These changes come from the stores' server notifications. The app only needs to re-read `GET /app/billing/subscription`, for example on app start and resume, and after a purchase or restore. Cancelling, changing plan and refunds happen only in the store (`manageUrl`). The backend cannot do them.
+
+### Account deletion and subscriptions: `DELETE /users/me`
+
+- **Auth:** app user.
+- **Body:** `{ "confirm": "DELETE" }`.
+- **Status codes:** 200, 400 `Type DELETE to confirm`, 401.
+
+Deletes the account. Subscription and payment records are kept without the user, as tax records. The **store subscription is not cancelled**, so when one is still renewing the response warns about it:
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Account deleted",
+  "data": {
+    "subscription": { "store": "apple", "plan": "monthly", "renewsAt": "2026-12-24T06:55:14.017Z", "manageUrl": "https://apps.apple.com/account/subscriptions" },
+    "warning": "Your subscription is billed by Apple. Deleting the account does not cancel it: cancel it in the App Store to stop future charges."
+  }
+}
+```
+
+Without a renewing subscription: `"data": { "subscription": null, "warning": null }`.
+
+### Billing error handling (summary)
+
+| Situation | App behaviour |
+|---|---|
+| 401 / 403 on any billing call | refresh the token once and retry; then sign in |
+| verify 400 (`We couldn't verify…`) | show "We couldn't verify this purchase"; Apple: still `finish()` (the JWS is not valid for this app) |
+| verify / restore 409 | show the `message` (made from another Romù account); suggest signing in to that account |
+| verify 502 / network error | keep the purchase unfinished / unacknowledged and retry later (StoreKit redelivers; the server also syncs via webhooks) |
+| verify 503 | purchases unavailable on the server: retry later |
+| verify 202 (Google) | show "Payment pending"; verify again when Play reports `PURCHASED` |
+
+### Sandbox testing
+
+- **iOS:** use Sandbox Apple Accounts (App Store Connect → Users and Access → Sandbox) or TestFlight builds. Sandbox runs on a compressed clock: a 7-day trial lasts about 3 minutes and a month about 5 minutes. Xcode's local `.storekit` testing can't be verified by the server.
+- **Android:** add license testers in Play Console and install from a testing track. Renewals are accelerated: 1 month = 5 min, 1 year = 30 min, trial = 3 min.
+- **What the API returns:** sandbox and test purchases come back with `"environment": "sandbox"`. They unlock premium, but they never count as earnings.
+- **Webhooks:** the server's sandbox webhook URLs must be configured. Full steps are in [BILLING.md → Testing](BILLING.md#testing-with-sandbox-accounts).
+
+---
+
+## A3. Other app endpoints ✅
+
+All `/app` endpoints below need a signed-in app user unless marked public. They only ever return practices that are **published and not deleted**; anything else behaves as if it doesn't exist (404 or absent from lists).
 
 ### Practice card
 
@@ -96,7 +475,7 @@ A category appears only once it has at least one published meditation.
 
 `{ "practices": [ /* breathing cards */ ] }`, in the order they were created.
 
-### `GET /app/practices/:id`
+### `GET /app/practices/:id` (premium-gated, see A2)
 
 The card plus:
 
@@ -111,46 +490,30 @@ The card plus:
 }
 ```
 
-Drafts, deleted and unknown ids are 404; a malformed id is 400. **Premium-gated** (below).
+Drafts, deleted and unknown ids are 404; a malformed id is 400; 403 when premium is enforced and the user isn't premium.
 
 ### `GET /app/practices/:id/up-next`
 
-For the completion screen: `{ "reason": "category" | "recommended" | null, "practice": card | null }`.
-For a meditation, the next practice in its category's list (newest first, wrapping round to the start); otherwise, or for breathing, the newest recommended practice other than this one.
+For the completion screen: `{ "reason": "category" | "recommended" | null, "practice": card | null }`. For a meditation, the next practice in its category's list (newest first, wrapping round to the start); otherwise, or for breathing, the newest recommended practice other than this one.
 
-### Premium gating
-
-`GET /app/practices/:id` (the only response with audio) goes through `requirePremium`. It is **off** unless `ENFORCE_PREMIUM=true`, because which content is free is still open (SPEC §10). When on, users without a live subscription (status trial/active/cancelled/grace_period and `currentPeriodEnd` in the future, sandbox purchases included) get 403.
-
-## Sessions (`/app/sessions`)
+### Sessions (`/app/sessions`)
 
 A session is one play of a practice. The app generates `clientSessionId` (a UUID) so retries and offline sync are safe: every call below is idempotent.
 
-### `POST /app/sessions/start`
-
-```json
-{ "clientSessionId": "6f1c…", "practiceId": "665f…", "selectedMinutes": 3, "startedAt": "2026-11-25T08:00:00Z" }
-```
+**`POST /app/sessions/start`** `{ "clientSessionId": "6f1c…", "practiceId": "665f…", "selectedMinutes": 3, "startedAt": "2026-11-25T08:00:00Z" }`
 
 - `selectedMinutes`: required for breathing (1, 3 or 5), not allowed for meditations.
 - `startedAt`: optional, for sessions done offline; not in the future (2 min clock drift tolerated). Defaults to now.
-- Starting the same `clientSessionId` again returns the existing session; the practice's play count goes up once per session. Reusing the id for another practice or user is 409. Unpublished practice: 404.
+- Starting the same `clientSessionId` again returns the existing session; the play count goes up once per session. Reusing the id for another practice or user is 409. Unpublished practice: 404.
 - Breathing sessions keep a copy of the pattern, so later admin edits don't change the completion screen.
 
 Returns `{ clientSessionId, practiceId, status, startedAt, completedAt, listenedSeconds, selectedMinutes }`.
 
-### `PATCH /app/sessions/:clientSessionId/progress`
+**`PATCH /app/sessions/:clientSessionId/progress`** `{ "listenedSeconds": 264 }`. Clamped to the audio length. Ignored (200, unchanged) once the session is completed.
 
-`{ "listenedSeconds": 264 }`. Clamped to the audio length. Ignored (200, unchanged) once the session is completed.
+**`POST /app/sessions/:clientSessionId/complete`** `{ "listenedSeconds": 860, "cyclesCompleted": 15, "pauseCount": 0, "completedAt": "2026-11-25T08:14:20Z" }`
 
-### `POST /app/sessions/:clientSessionId/complete`
-
-```json
-{ "listenedSeconds": 860, "cyclesCompleted": 15, "pauseCount": 0, "completedAt": "2026-11-25T08:14:20Z" }
-```
-
-- Meditation: `listenedSeconds` (defaults to the last progress), clamped to the audio length.
-- Breathing: `cyclesCompleted`, `pauseCount`.
+- Meditation: `listenedSeconds` (defaults to the last progress), clamped to the audio length. Breathing: `cyclesCompleted`, `pauseCount`.
 - `completedAt`: optional (offline sync); must be ≥ `startedAt` and not in the future.
 - Completing again returns the same summary and changes nothing. A session marked `abandoned` (still `started` after 24 h) can still be completed.
 
@@ -163,8 +526,7 @@ Summary (the completion screens):
   "minutes": 14,
   "stats": { "currentStreak": 8, "bestStreak": 12, "totalSessions": 36 },
   "week": [
-    { "date": "2026-11-23", "label": "M", "isToday": false, "done": true },
-    …7 days, Monday to Sunday of the user's current week
+    { "date": "2026-11-23", "label": "M", "isToday": false, "done": true }
   ],
   "isFavorite": false,
   "upNext": { "reason": "category", "practice": { /* card */ } },
@@ -172,32 +534,23 @@ Summary (the completion screens):
 }
 ```
 
-`seconds` counted: meditation = seconds listened; breathing = `selectedMinutes × 60`. `minutes` is rounded.
+`week` has 7 days, Monday to Sunday of the user's current week. `seconds` counted: meditation = seconds listened; breathing = `selectedMinutes × 60`. `minutes` is rounded.
 
-### Streaks
+**Streaks**
+- **A session's day:** `localDate` is its `completedAt` in the user's timezone at completion time. Changing timezone later doesn't move past sessions.
+- **Current streak:** recomputed from all completed days on every completion, so offline sessions synced late land on the right day. `currentStreak` = consecutive days ending at the latest completed day; several sessions on one day count once.
+- **Best streak:** `bestStreak` = the highest of the previous best, the current streak, and the longest run in the history.
+- **When read:** a streak whose last day is before yesterday (user's timezone) is returned as **0**; the stored best streak is kept.
 
-- A session's day (`localDate`) is its `completedAt` in the user's timezone at completion time; changing timezone later doesn't move past sessions.
-- On every completion the streak is recomputed from all completed days, so offline sessions synced late or out of order land on the right day. `currentStreak` = consecutive days ending at the latest completed day; several sessions on one day count once.
-- `bestStreak` = the highest of: the previous best, the current streak, and the longest run in the history (a late sync can reveal a past run).
-- When read (Home, Profile, completion), a streak whose last day is before yesterday in the user's timezone is returned as **0**; the stored best streak is kept.
-
-## Favorites (`/app/favorites`)
+### Favorites (`/app/favorites`)
 
 - `PUT /app/favorites/:practiceId`: save (idempotent). Unpublished or unknown practice: 404.
 - `DELETE /app/favorites/:practiceId`: remove (idempotent).
-- `GET /app/favorites?type=meditation|breathing`:
+- `GET /app/favorites?type=meditation|breathing` → `{ "counts": { "all": 12, "meditation": 9, "breathing": 3 }, "practices": [ /* cards, newest saved first */ ] }`. Practices no longer published are hidden and not counted; `counts` don't depend on `type`.
 
-```json
-{ "counts": { "all": 12, "meditation": 9, "breathing": 3 }, "practices": [ /* cards, newest saved first */ ] }
-```
+### Profile (`/app/profile`)
 
-Practices that are no longer published are hidden and not counted. `counts` don't depend on `type`.
-
-## Profile (`/app/profile`)
-
-App users only.
-
-### `GET /app/profile`
+**`GET /app/profile`**
 
 ```json
 {
@@ -207,35 +560,24 @@ App users only.
   "language": "en",
   "memberSince": "2026-03-12T…",
   "stats": { "currentStreak": 8, "bestStreak": 12, "totalSessions": 36, "totalMinutes": 428 },
-  "subscription": null  // or the live subscription summary (see Billing)
+  "subscription": null  // or the live subscription summary (A2)
 }
 ```
 
-### `PATCH /app/profile`
+- **`PATCH /app/profile`** `{ "name": "Ieva Kazlauskaitė" }` (1–100 characters, trimmed) → the profile.
+- **`POST /app/profile/avatar`**: `multipart/form-data`, image in the field **`avatar`** (max 10 MB).
+  - Must really be a JPG or PNG (checked by content) and at least 200×200 px.
+  - It's centre-cropped, resized to 400×400 and saved as JPEG with all metadata removed. The previous avatar is deleted.
+  - Returns `{ "avatarUrl": "…" }`.
+- **Email change:**
+  1. `POST /app/profile/email` `{ "email": "new@example.com" }` sends a code **to the new address** and returns `{ targetEmail, expiresAt }`. 409 if another account uses it; 400 if it's already yours. 20 s cooldown between sends.
+  2. `POST /app/profile/email/verify` `{ "otp": "123456" }` switches the email and returns the profile. 409 if the address was taken in the meantime; 5 attempts.
+- **`PATCH /app/profile/password`** `{ "oldPassword": "…", "newPassword": "…" }` (8+ characters, a number, a capital). Signs out every other device and returns a **new token pair for this device**, `{ "accessToken", "refreshToken" }`; store both.
+- **`PATCH /app/profile/language`** `{ "language": "en" | "lt" }` → `{ "language": "lt" }`.
 
-`{ "name": "Ieva Kazlauskaitė" }` (1–100 characters, trimmed). Returns the profile.
+### Notification preferences
 
-### `POST /app/profile/avatar`
-
-`multipart/form-data` with the image in the field **`avatar`** (max 10 MB). Must really be a JPG or PNG (checked by file content, not name or mimetype) and at least 200×200 px. It is centre-cropped to a square, resized to 400×400, saved as JPEG with all metadata (EXIF, GPS) removed. The previous avatar is deleted. Returns `{ "avatarUrl": "…" }`.
-
-### Email change
-
-1. `POST /app/profile/email` `{ "email": "new@example.com" }` sends a 6-digit code **to the new address**. 409 if another account uses it; 400 if it is already yours. Returns `{ targetEmail, expiresAt }`. Calling again sends a new code (20 s cooldown).
-2. `POST /app/profile/email/verify` `{ "otp": "123456" }` switches the email (the account stays verified) and returns the profile. 409 if the address was taken in the meantime. Codes: 5 attempts, then request a new one.
-
-### `PATCH /app/profile/password`
-
-`{ "oldPassword": "…", "newPassword": "…" }` (8+ characters, a number, a capital). Signs out every other device and returns a **new token pair for this device**: `{ "accessToken", "refreshToken" }`. Store both; the previous refresh token stops working.
-
-### `PATCH /app/profile/language`
-
-`{ "language": "en" | "lt" }` → `{ "language": "lt" }`.
-
-## Notification preferences
-
-- `GET /app/notifications/preferences`
-- `PATCH /app/notifications/preferences`: any subset of the fields below; unknown fields are 400.
+`GET /app/notifications/preferences`; `PATCH /app/notifications/preferences` with any subset (unknown fields are 400):
 
 ```json
 {
@@ -250,181 +592,220 @@ App users only.
 }
 ```
 
-## Devices
+### Devices
 
-### `PATCH /app/devices/:deviceId`
+**`PATCH /app/devices/:deviceId`**
+- **`deviceId`:** the id returned by sign-in.
+- **Body:** any of `{ "pushToken": "…" | null, "appVersion": "1.2.0", "osVersion": "19.2", "timezone": "Europe/Vilnius" }`. Send it whenever the push token changes.
+- **Push tokens:** a push token belongs to one device only; sending a token another account registered moves it here. `pushToken: null` stops pushes to this device.
+- **`timezone`:** updates the user's timezone.
+- **Errors:** another user's device is 404.
 
-`deviceId` is the id returned by sign-in. Body: any of `{ "pushToken": "…" | null, "appVersion": "1.2.0", "osVersion": "19.2", "timezone": "Europe/Vilnius" }`. Send it whenever the push token changes. A push token belongs to one device only: sending a token another account registered moves it here. `pushToken: null` stops pushes to this device. `timezone` updates the user's timezone (streaks, reminders). Another user's device: 404.
+### Onboarding
 
-## Billing (`/app/billing`)
+`PATCH /users/me/onboarding` `{ "goal": "anxiety" | "panic" | "racing_thoughts" | "anger_tension" | "sleep" | "breathwork" | "browse" }` → the user.
 
-In-app purchases through Apple and Google; setup, app requirements and testing are in [BILLING.md](BILLING.md). All endpoints need an app user.
+### Help & legal (public)
 
-### `GET /app/billing/config`
+No sign-in. Language: `?lang=en|lt`, else `Accept-Language`, else English. If a translation doesn't exist yet, the English version is returned; `language` in the response says which one you got.
 
-```json
-{
-  "currency": "EUR", "trialDays": 7,
-  "appAccountToken": "7d9c3d0e-4a8e-4bde-9b3a-2f0f3a1c9b11",
-  "plans": [
-    { "plan": "monthly", "price": 11.99, "period": "month",
-      "apple": { "productId": "romu_monthly" },
-      "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" } },
-    { "plan": "yearly", "price": 59.99, "period": "year", "pricePerMonth": 5, "savePercent": 58, "apple": { … }, "google": { … } }
-  ]
-}
-```
+- `GET /app/help` → `{ "language": "en", "title": "Help & support", "subtitle": "…", "faqs": [{ "id": "audio-stops-when-locked", "question": "…", "answer": "…" }], "contact": { "email": "hello@romu.app", "responseTime": "replies within one working day" } }`
+- `GET /app/legal/privacy`, `GET /app/legal/terms` → `{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. 404 until published (edited in the Studio).
 
-`appAccountToken` is created on the first call and never changes. Pass it with every purchase: StoreKit 2 `.appAccountToken(UUID)`, Play Billing `setObfuscatedAccountId`. Prices here are display prices; the stores charge their own.
+---
 
-### `POST /app/billing/verify`
+# Part B: Admin Dashboard Integration
 
-`{ "store": "apple", "signedTransaction": "<Transaction.jwsRepresentation>" }` or `{ "store": "google", "purchaseToken": "…", "productId": "romu_monthly" }` → `{ "pending": false, "subscription": <summary> }`.
+Content Studio endpoints, all under `/api/v1/admin`. Admins are separate `Admin` accounts. App tokens never pass admin routes (**401** `Invalid or expired token`), and admin tokens never pass app routes (**403** `Invalid or expired token`).
 
-- The backend verifies the purchase with the store and stores the store's current state. Google purchases are acknowledged.
-- **202** `{ "pending": true }`: a Google purchase still waiting for payment. Send it again when it completes.
-- **400**: the signature doesn't verify, it's another app or an unknown product, or Google doesn't know the token.
-- **409**: the purchase was made from another Romù account, or without our `appAccountToken`.
-- **502 / 503**: the store couldn't be reached, or billing isn't configured.
+## B1. Admin authentication and authorization ✅
 
-### `POST /app/billing/restore`
-
-`{ "store": "apple", "signedTransactions": ["…"] }` (at least one from `Transaction.currentEntitlements`, unless the account already has Apple purchases) or `{ "store": "google", "purchaseTokens": ["…"] }` → `{ "restored": 1, "skipped": [{ "id": "…", "reason": "other_account" | "not_linked" | "not_found" }], "subscription": <summary> }`. It re-reads every purchase the store knows for this customer and links the ones that are theirs.
-
-### `GET /app/billing/subscription`
-
-`{ "subscription": <summary> | null }`. Returns the live subscription, otherwise the most recent one (so the screen can say "Expired").
-
-Subscription summary (also `subscription` in `GET /app/profile`, which only shows a live one):
-
-```json
-{
-  "plan": "monthly", "status": "trial", "store": "apple", "isActive": true, "autoRenew": true,
-  "startedAt": "2026-03-12T…", "currentPeriodEnd": "2026-03-19T…",
-  "renewsAt": "2026-03-19T…",          // null when it won't renew
-  "endsAt": null,                       // set when cancelled / expired ("Cancels 4 Jan")
-  "trialEndsAt": "2026-03-19T…",
-  "trial": { "day": 5, "days": 7, "endsAt": "2026-03-19T…" },   // only while status = trial ("Day 5 of 7")
-  "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },  // last charge, else list price
-  "environment": "production",
-  "manageUrl": "https://apps.apple.com/account/subscriptions"
-}
-```
-
-`status`: `trial`, `active`, `cancelled` (auto-renew off, still premium until `currentPeriodEnd`), `grace_period`, `expired`, `refunded`. A trial with auto-renew off stays `trial` (`autoRenew: false`).
-
-### Store webhooks (no user auth)
-
-- `POST /api/v1/webhooks/apple`: App Store Server Notifications V2 `{ signedPayload }`.
-- `POST /api/v1/webhooks/google`: Pub/Sub push with a Google OIDC bearer token.
-
-Both store the notification and answer 200, then process it. Duplicates also get 200. 400 for an invalid signature or another app; 401 for a bad Pub/Sub token. See [BILLING.md](BILLING.md#webhook-urls).
-
-## Help & legal
-
-Public (no sign-in), so they work on the sign-up screens too. Language: `?lang=en|lt`, else `Accept-Language`, else English. If a translation doesn't exist yet the English version is returned; `language` in the response says which one you got.
-
-### `GET /app/help`
-
-```json
-{
-  "language": "en",
-  "title": "Help & support",
-  "subtitle": "Answers first — a human if you still need one",
-  "faqs": [ { "id": "audio-stops-when-locked", "question": "…", "answer": "…" } ],
-  "contact": { "email": "hello@romu.app", "responseTime": "replies within one working day" }
-}
-```
-
-### `GET /app/legal/privacy` and `GET /app/legal/terms`
-
-`{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. Content is edited in the Studio (`PUT /admin/legal/:type`). 404 until published. The English privacy policy from the design is published by `npm run seed`.
-
-# Content Studio (`/admin`)
-
-Admin endpoints for the Content Studio web dashboard. Admins are `Admin` documents, separate from app users: app tokens never pass admin routes and admin tokens never pass app routes (401).
-
-## Admin auth (`/admin/auth`)
-
-The **access token** (15 min) is returned in the body; send it as `Authorization: Bearer <token>`. It is signed with its own secret and carries `kind: "admin"`, `adminId`, `role` and `sid`.
-
-The **refresh token** is never in a response body: it is an httpOnly cookie `romu_admin_rt` (`SameSite=Lax`, `Secure` in production, `Path=/api/v1/admin/auth`). The Studio must call these endpoints with credentials (`fetch(…, { credentials: 'include' })`) from an origin listed in `CORS_ORIGINS`.
+- **Access token:** 15 minutes, returned in the body. Send it as `Authorization: Bearer <adminAccessToken>` on every `/admin/*` call. It carries `kind: "admin"`, `adminId`, `role`, `sid`.
+- **Refresh token:** never in a body. It's the **httpOnly cookie** `romu_admin_rt` (`SameSite=Lax`, `Secure` in production, `Path=/api/v1/admin/auth`).
+- **Browser setup:** the dashboard must call the auth endpoints with credentials (`fetch(…, { credentials: 'include' })`) from an origin listed in the server's `CORS_ORIGINS`. Host the API and the dashboard under the same site (e.g. `api.romu.app` and `studio.romu.app`), or the browser won't send the cookie.
+- **Authorization:** admins have a `role` (`owner` or `editor`), but **no endpoint currently restricts by role**: every active admin can call every admin endpoint. Deactivated admins (`isActive: false`) are rejected.
+- **Page load:** call `POST /admin/auth/refresh` to restore the session; send the user to the login page on 401.
 
 ### `POST /admin/auth/login`
 
-`{ "email": "admin@romu.app", "password": "…", "keepSignedIn": true }` →
+No auth. Body `{ "email": "admin@romu.app", "password": "…", "keepSignedIn": true }`.
 
 ```json
 {
-  "accessToken": "…",
-  "admin": { "id": "…", "name": "Amanda", "email": "admin@romu.app", "role": "owner", "lastLoginAt": "2026-11-26T08:02:00.000Z", "lastLoginCity": "Vilnius" }
+  "success": true, "statusCode": 200, "message": "Signed in successfully",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<payload>.<signature>",
+    "admin": { "id": "6b0bcc527a69c8856035615e", "name": "Amanda", "email": "admin@romu.app", "role": "owner", "lastLoginAt": "2026-11-29T06:55:14.404Z", "lastLoginCity": "Vilnius" }
+  }
 }
 ```
 
-- Sets the refresh cookie. `keepSignedIn: true` = 30-day session and a persistent cookie; otherwise a 12-hour session and a browser-session cookie. Both slide on each refresh.
-- Records `lastLoginAt`, `lastLoginIp` and `lastLoginCity` (offline geo-IP; `null` for private IPs). `lastLoginCity` feeds "Last sign-in today at 08:02 from Vilnius".
-- 401 `Invalid email or password` for an unknown email or wrong password (same message); 403 for a deactivated admin.
+- **Response header:** `Set-Cookie: romu_admin_rt=…; Max-Age=2592000; Path=/api/v1/admin/auth; HttpOnly; SameSite=Lax`.
+- **`keepSignedIn`:** `true` gives a 30-day session and a persistent cookie; otherwise a 12-hour session and a browser-session cookie.
+- **Status codes:**
+  - 200.
+  - 400 validation.
+  - 401 `Invalid email or password` (the same message for an unknown email).
+  - 403 deactivated admin.
+  - 429 (10 / 15 min per IP).
 
 ### `POST /admin/auth/refresh`
 
-No body; reads the cookie. Returns `{ accessToken, admin }` and rotates the cookie. Call it on page load to restore a session. A refresh token that was already used (outside a 10 s grace window) revokes all of that admin's sessions. 401 (and the cookie is cleared) when the cookie is missing, invalid or expired.
+No body; uses the cookie, rotates it, and returns `{ accessToken, admin }`.
+- **401** `Not signed in` (the cookie is also cleared) when the cookie is missing, invalid or expired.
+- Reusing an old cookie after rotation signs that admin out everywhere.
+- Rate limit: 60 / 15 min per IP.
 
 ### `POST /admin/auth/logout`
 
-No body; revokes the session in the cookie and clears it. Always 200. Access tokens of that session stop working immediately.
+No body; revokes the session in the cookie and clears it. Always **200** `Signed out`.
 
-### `POST /admin/auth/forgot-password`
+### `POST /admin/auth/forgot-password` / `POST /admin/auth/reset-password`
 
-`{ "email": "admin@romu.app" }` → always 200 with the same message, whether or not the email belongs to an active admin. If it does, emails a link `{STUDIO_URL}/reset-password?token=…` that works **once** within **30 minutes**; requesting a new link invalidates older ones. Per admin at most 3 links per 15 minutes and one per 60 s (extra requests silently send nothing), on top of the per-IP limit. 503 if `STUDIO_URL` isn't configured.
+- **Forgot password:** `{ "email": "admin@romu.app" }` always returns 200 with the same message. An active admin gets a link `{STUDIO_URL}/reset-password?token=…`, single-use and valid for 30 minutes. 503 if `STUDIO_URL` isn't configured.
+- **Reset password:** `{ "token": "<from the link>", "password": "8+ characters" }` returns 200 and revokes **every** session of that admin. 400 `This reset link is invalid or has expired…` otherwise.
 
-### `POST /admin/auth/reset-password`
+## B2. Subscriptions, payments and earnings
 
-`{ "token": "<from the link>", "password": "8+ characters" }` → 200, password changed and **every** session of that admin revoked (sign in again). 400 `This reset link is invalid or has expired…` for an unknown, used or expired token.
+What the dashboard needs versus what exists today:
 
-## Settings (`/admin/settings`)
-
-All need an admin access token.
-
-| Endpoint | Body | Notes |
+| Feature (design page) | Status | Endpoint |
 |---|---|---|
-| `GET /profile` | | The admin JSON (as in login) |
-| `PATCH /profile` | `{ name?, email?, currentPassword? }` | Changing `email` requires `currentPassword` (400 if missing or wrong); an email used by another admin is 409 |
-| `PATCH /password` | `{ currentPassword, newPassword }` | `newPassword` 8+ chars and different from the current one. Revokes the admin's other sessions; returns `{ accessToken }` and a new refresh cookie for this one |
-| `GET /plans` | | Read-only paywall plans, below |
+| Subscription plans (Settings → Subscription plans) | ✅ | `GET /admin/settings/plans` |
+| Subscription overview and statistics (Overview "Users last 30 days · 312 on free trial · 972 subscribed", Users page tabs) | ⏳ pending | none |
+| Subscription listing with filters (Users page: plan, status, joined) | ⏳ pending | none |
+| Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ⏳ pending | none |
+| Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
+| Earnings summary (gross, store fees, net, refunds per month) | ⏳ pending (internal service only) | none |
+| CSV export (Users, Earnings) | ⏳ pending | none |
+| Subscription management actions (change plan, cancel, refund) | ✖ not planned | Apple / Google only, by design |
+
+### `GET /admin/settings/plans` ✅
+
+- **Auth:** admin.
+- **Status codes:** 200, 401.
+- **Read-only:** prices come from server config (`editable: false`); the real prices are set in App Store Connect and Google Play Console. The monthly price is still an open product question (SPEC §10).
 
 ```json
 {
-  "currency": "EUR", "trialDays": 7, "editable": false,
-  "plans": [
-    { "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month" },
-    { "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year", "pricePerMonth": 5, "savePercent": 58 }
+  "success": true, "statusCode": 200, "message": "Subscription plans",
+  "data": {
+    "currency": "EUR", "trialDays": 7, "editable": false,
+    "plans": [
+      { "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month",
+        "apple": { "productId": "romu_monthly" },
+        "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" } },
+      { "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
+        "apple": { "productId": "romu_yearly" },
+        "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
+        "pricePerMonth": 5, "savePercent": 58 }
+    ]
+  }
+}
+```
+
+### Subscription overview, listing and details ⏳ pending
+
+**No admin endpoint exists.** The data is stored and ready for these endpoints (fields in [SCHEMA.md](SCHEMA.md), section 4):
+- **`subscriptions`:** `userId`, `plan`, `store`, `status`, `autoRenew`, `trialEndsAt`, `currentPeriodEnd`, `startedAt`, `cancelledAt`, `environment`, `productId`, `lastSyncedAt`.
+- **Indexes:** `{ userId, status }`.
+
+`GET /admin/users` (B3) currently returns users **without** their subscription.
+
+### Payment history and earnings summary ⏳ pending
+
+**No admin endpoint exists.**
+- **What's stored:** payments are recorded in `payments`. Each row has `type` (`new`, `renewal` or `refund`), `grossCents`, `storeFeeCents`, `netCents`, `currency`, `country`, `store`, `plan`, `customerEmail`, `occurredAt` and `environment`.
+- **Internal summary:** `paymentService.earningsSummary({ from, to })` exists in the code but has **no route**. It aggregates **production** payments per currency into `{ currency, grossCents, storeFeeCents, netCents, payments, refunds }`.
+- **Store fees are estimates:** `STORE_FEE_RATE`, default 15 %. Real payouts come from the stores' financial reports ([BILLING.md](BILLING.md#status-payments-and-money)).
+
+### Production vs sandbox payments
+
+- **Where `environment` comes from:** every subscription and payment has `environment: "production" | "sandbox"`. Sandbox covers Apple sandbox / TestFlight and Google test purchases.
+- **Entitlement:** sandbox subscriptions **do** unlock premium. App Review needs that.
+- **Earnings:** sandbox payments are **never** counted. The internal earnings summary filters `environment: "production"`, and any future earnings or overview endpoint must do the same.
+- **Refunds:** stored as negative payments (`type: "refund"`) and subtracted from earnings.
+
+### Subscription management actions
+
+There are none, by design. Plans can only be changed, cancelled or refunded by the user in their App Store / Google Play account ("Plans can only be changed by the user in their App Store account"). Blocking a user (B3) signs them out, but **billing is unaffected**.
+
+## B3. Users ✅ (basic)
+
+### `GET /admin/users`
+
+- **Auth:** admin.
+- **Status codes:** 200, 400 (invalid or unknown query parameter), 401.
+
+Query parameters (strict: any other parameter, including `fields`, a filter on another user field, or an operator such as `email[$ne]=`, is a **400**):
+
+| Param | Default | Meaning |
+|---|---|---|
+| `searchTerm` | | case-insensitive literal search in `name` and `email`, ≤ 100 chars |
+| `status` | all | `active` or `blocked` (exact match) |
+| `sort` | `-createdAt` | one of `createdAt`, `lastActiveAt`, `name`, `email`; prefix `-` for descending |
+| `page` | 1 | page number, ≥ 1 |
+| `limit` | 10 | page size, **1–100** |
+
+Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below. The password hash, `appAccountToken`, `socialAccounts` and `notificationPreferences` are never returned. `avatarUrl` is a ready-to-use public URL, or `null`.
+
+```json
+{
+  "success": true, "statusCode": 200, "message": "Users fetched successfully",
+  "meta": { "page": 1, "limit": 10, "total": 1, "totalPage": 1 },
+  "data": [
+    {
+      "id": "6b0bcc527a69c88560356107", "name": "Jonas", "email": "jonas@example.com",
+      "emailVerifiedAt": "2026-11-29T06:55:14.095Z",
+      "avatarUrl": "https://cdn.romu.app/public/avatars/3f2b6c1e-….jpg",
+      "language": "en", "timezone": "Europe/Vilnius", "country": "LT", "onboardingGoal": "sleep",
+      "status": "active", "blockedAt": null, "lastActiveAt": "2026-11-29T06:55:14.109Z",
+      "createdAt": "2026-11-29T06:55:14.084Z",
+      "stats": { "currentStreak": 0, "bestStreak": 0, "lastPracticeDate": null, "totalSessions": 0, "totalSeconds": 0 }
+    }
   ]
 }
 ```
 
-Prices come from static config (`SUBSCRIPTION_PLAN_CONFIG`); the real prices are set in App Store Connect and Google Play Console. The monthly price is still open in SPEC §10.
+`country`, `onboardingGoal`, `emailVerifiedAt`, `blockedAt`, `lastActiveAt` and `avatarUrl` are `null` when not set.
 
-## Users (`/admin/users`)
+Plans, subscription status, renewal dates and CSV export for this page are **pending** (B2).
 
-Moved from `/users/all` and `/users/update-status/:userId` (both now 404). The full Users page (plans, stats, filters, CSV) comes later.
+### `PATCH /admin/users/:id/status`
 
-- `GET /admin/users?searchTerm=&page=&limit=&sort=`: app users (`QueryBuilder`; search over name and email), with `meta`.
-- `PATCH /admin/users/:id/status` `{ "status": "blocked" | "active" }` → `{ id, status, blockedAt }`. Blocking revokes all of the user's sessions at once (the app gets 401/403 on the next call); billing is unaffected. Writes an audit entry (`user_blocked` / `user_unblocked`) when the status actually changes. 404 for an unknown user.
+- **Auth:** admin.
+- **Body:** `{ "status": "blocked" | "active" }`.
+- **Status codes:** 200, 400 (bad id or status), 401, 404.
+- **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "status": "blocked", "blockedAt": "2026-11-29T06:55:14.482Z" } }`.
+- **Effect:** blocking revokes all of the user's sessions at once; the store subscription keeps running. Each real change is audited (`user_blocked` / `user_unblocked`).
 
-## Legal documents (`/admin/legal/:type`)
+## B4. Content and settings ✅
 
-`type` is `privacy` or `terms`. Moved from `PUT /settings` (now 404).
+### Settings (`/admin/settings`)
 
-- `GET /admin/legal/:type?lang=en|lt` → `{ type, language, content, updatedAt }` for exactly that language (`content: null` if not written yet; no fallback, unlike the app).
+| Endpoint | Body | Notes |
+|---|---|---|
+| `GET /admin/settings/profile` | | the admin JSON (as in login) |
+| `PATCH /admin/settings/profile` | `{ name?, email?, currentPassword? }` | changing `email` requires `currentPassword` (400 if missing or wrong); an email used by another admin is 409 |
+| `PATCH /admin/settings/password` | `{ currentPassword, newPassword }` | `newPassword` 8+ chars, different from the current one. Revokes the admin's other sessions; returns `{ accessToken }` and a new refresh cookie |
+| `GET /admin/settings/plans` | | see B2 |
+
+### Legal documents (`/admin/legal/:type`)
+
+`type` is `privacy` or `terms`.
+
+- `GET /admin/legal/:type?lang=en|lt` → `{ type, language, content, updatedAt }` for exactly that language (`content: null` if not written yet; no fallback).
 - `PUT /admin/legal/:type` `{ "content": "…markdown…", "language": "lt" }` (`language` defaults to `en`) → same shape. Live immediately at `GET /app/legal/:type`.
 
-## Meditation & Breathing (`/admin/practices`)
+### Meditation & Breathing (`/admin/practices`)
 
-Drafts and published practices; soft-deleted ones are gone (404, not listed, not counted). Every write sets `updatedBy` and writes audit entries (below) in the same transaction.
+Drafts and published practices; soft-deleted ones are gone (404, not listed, not counted). Every write sets `updatedBy` and writes audit entries in the same transaction.
 
-### `GET /admin/practices?type=meditation|breathing&search=&categoryId=&status=all|published|draft&page=1`
-
-8 per page, most recently updated first. `type` defaults to `meditation`. `search` matches title or narrator (meditations), title or subtitle (breathing), case-insensitive, literally. `categoryId` applies to meditations.
+**`GET /admin/practices?type=meditation|breathing&search=&categoryId=&status=all|published|draft&page=1`**
+- **Order and paging:** 8 per page, most recently updated first.
+- **`type`:** defaults to `meditation`.
+- **`search`:** matches title or narrator for meditations, and title or subtitle for breathing.
+- **`categoryId`:** applies to meditations.
 
 ```json
 {
@@ -444,34 +825,15 @@ Drafts and published practices; soft-deleted ones are gone (404, not listed, not
 }
 ```
 
-`counts` are the header and tab numbers (all live practices, ignoring the filters); `meta.total` is the filtered total. `placement` is `featured`, `recommended` or `null`.
+`counts` are the header and tab numbers (all live practices, ignoring the filters); `meta.total` is the filtered total.
 
-### `GET /admin/practices/:id`
+**`GET /admin/practices/:id`**: the edit screen. It includes `createdAt`, `updatedAt`, `playCount` and `publishedAt`, and for meditations `meditation.audio = { fileName, sizeBytes, codec, bitrateKbps, durationSeconds, previewUrl }` (signed for 15 min) and `coverUrl`. For breathing it returns `breathing = { subtitle, pattern, sessionLengthsMinutes, iconUrl, icon }`, where `icon = { url, fileName, sizeBytes, width, height, format }` or `null`.
 
-Everything the edit screen needs, including **Created / Updated / Plays** (`createdAt`, `updatedAt`, `playCount`) and `publishedAt`:
-
-```json
-{
-  "id": "…", "type": "meditation", "title": "…", "description": "…", "status": "draft",
-  "isFeatured": false, "isRecommended": true, "placement": "recommended", "playCount": 1284,
-  "publishedAt": null, "createdAt": "…", "updatedAt": "…",
-  "meditation": {
-    "categoryId": "…", "category": { "id": "…", "name": "For sleep", "slug": "for-sleep" },
-    "narratorName": "Elena Rostova", "style": "guided", "coverUrl": "…",
-    "audio": { "fileName": "letting-go-of-the-day.m4a", "sizeBytes": 13002342, "codec": "AAC", "bitrateKbps": 128, "durationSeconds": 860, "previewUrl": "…signed, 15 min…" }
-  },
-  "breathing": null
-}
-```
-
-For breathing, `meditation` is null and `breathing` is `{ subtitle, pattern, sessionLengthsMinutes, iconUrl, icon }`, where `icon` is `{ url, fileName, sizeBytes, width, height, format: "svg" | "png" }` ("calm-down.svg · SVG · 4 KB · 48×48"; SVG size is the viewBox, `sizeBytes` is the stored, sanitized file) or `null`. `audio` is null until a file is uploaded. `previewUrl` is signed for 15 minutes regardless of any subscription.
-
-### `POST /admin/practices` and `PATCH /admin/practices/:id`
-
-Create (201) with a `type`; edit with any subset of the fields (`type` can't change). Both return `{ practice: <detail>, replacedFeatured: { id, title } | null }`.
+**`POST /admin/practices`** (201) and **`PATCH /admin/practices/:id`**: both return `{ practice: <detail>, replacedFeatured: { id, title } | null }`.
 
 | Field | Meditation | Breathing | Rules |
 |---|---|---|---|
+| `type` | `meditation` | `breathing` | create only |
 | `title` | required on create | required on create | 1–60 chars |
 | `description` | ✓ | ✓ | ≤ 240 |
 | `status` | ✓ | ✓ | `draft` / `published` |
@@ -483,81 +845,87 @@ Create (201) with a `type`; edit with any subset of the fields (`type` can't cha
 | `inhaleSec`, `exhaleSec` | — | required on create | integers 1–60 |
 | `holdInSec`, `holdOutSec` | — | ✓ (default 0 = skip) | integers 0–60 |
 
-- **Publishing:** a meditation needs uploaded audio **and** a cover (400 `Upload the audio…` / `Add a cover image…`); a breathing exercise needs nothing more. `publishedAt` is set on the first publish only. Unpublishing (`status: "draft"`) is always allowed.
-- **Featured:** only one practice (of either type) is featured. Turning it on un-features the current one in the same transaction and returns it as `replacedFeatured` ("Turning this on replaced *A softer morning*"). **Recommended** is a plain toggle.
-- Fields of the other type are 400.
+- **Publishing:** a meditation needs uploaded audio **and** a cover; otherwise 400. `publishedAt` is set on the first publish only. Unpublishing is always allowed.
+- **Featured:** only one practice is featured. Turning it on un-features the current one and returns it as `replacedFeatured`.
+- **Other type's fields:** 400.
 
-### `DELETE /admin/practices/:id`
+**`DELETE /admin/practices/:id`**: soft delete (clears featured and recommended).
 
-Soft delete: sets `deletedAt`, clears `isFeatured` and `isRecommended`. The practice disappears from the Studio and the app; favorites and history keep it.
+**`POST /admin/practices/bulk`**: body `{ "action": "publish" | "unpublish" | "delete", "ids": ["…"] }` with 1–100 ids. Returns `{ action, updated: [ids], skipped: [{ id, reason }] }`. Reasons: `not_found`, `needs_audio`, `needs_cover`, `already_published`, `already_draft`.
 
-### `POST /admin/practices/bulk`
+**Files** (multipart, one file each, return the practice detail):
 
-`{ "action": "publish" | "unpublish" | "delete", "ids": ["…"] }` (1–100 ids) →
+| Endpoint | Field | Accepts |
+|---|---|---|
+| `PUT /admin/practices/:id/audio` (meditation) | `audio` | M4A / MP3 / AAC (magic bytes + ffprobe), up to 200 MB; 413 if larger |
+| `PUT /admin/practices/:id/cover` (meditation) | `cover` | JPG / PNG ≥ 1200×1500, ≤ 15 MB → 1200×1500 JPEG |
+| `PUT /admin/practices/:id/icon` (breathing) | `icon` | sanitized SVG (square) or square PNG ≥ 96 px, ≤ 1 MB |
 
-```json
-{ "action": "publish", "updated": ["…"], "skipped": [{ "id": "…", "reason": "needs_audio" }] }
-```
+### Categories (`/admin/categories`)
 
-Runs in one transaction; rows that can't take the action are skipped, not failed. Reasons: `not_found`, `needs_audio`, `needs_cover` (publish), `already_published`, `already_draft`.
-
-### Files
-
-Multipart, one file per request; each returns the practice detail. The old file is deleted only after the new one is saved and referenced; a rejected upload leaves the current file in place.
-
-| Endpoint | Field | Accepts | Errors |
-|---|---|---|---|
-| `PUT /admin/practices/:id/audio` (meditation) | `audio` | M4A / MP3 / AAC, checked by magic bytes and ffprobe, up to 200 MB (`AUDIO_MAX_UPLOAD_MB`). Duration, codec and bitrate are read from the file; the original file name is kept for display | 400 not audio / unreadable, 413 too large |
-| `PUT /admin/practices/:id/cover` (meditation) | `cover` | JPG / PNG ≥ 1200×1500, ≤ 15 MB → stored as a 1200×1500 (4:5) JPEG under `public/covers` | 400, 413 |
-| `PUT /admin/practices/:id/icon` (breathing) | `icon` | SVG (sanitized; square `viewBox`) or square PNG ≥ 96 px, ≤ 1 MB → `public/breathing-icons` | 400, 413 |
-
-## Categories (`/admin/categories`)
-
-Category JSON:
-
-```json
-{
-  "id": "…", "name": "For sleep", "description": "For evenings, winding down and easier rest",
-  "slug": "for-sleep", "iconUrl": "…", "color": "#E3EEEA", "sortOrder": 2,
-  "icon": { "url": "…", "fileName": "moon-icon.svg", "sizeBytes": 2048, "width": 96, "height": 96, "format": "svg" },
-  "sessions": { "published": 7, "draft": 0, "total": 7 }, "updatedAt": "…"
-}
-```
-
-`sessions` counts live practices (not soft-deleted) for "8 sessions" and "5 published · 1 draft".
+Category JSON: `{ id, name, description, slug, iconUrl, icon, color, sortOrder, sessions: { published, draft, total }, updatedAt }`.
 
 | Endpoint | Body | Notes |
 |---|---|---|
-| `GET /admin/categories` | | Library order (`sortOrder`, then name) |
+| `GET /admin/categories` | | Library order |
 | `GET /admin/categories/:id` | | |
-| `POST /admin/categories` | `{ name, description?, color?, sortOrder? }` | 201. `name` 1–20, `description` ≤ 60, `color` `#RRGGBB`. The slug comes from the name (`For sleep` → `for-sleep`, accents dropped) and gets `-2`, `-3`… if taken. Without `sortOrder` it goes last |
-| `PATCH /admin/categories/:id` | any of the above | Renaming regenerates the slug (links to the old slug stop working) |
-| `PUT /admin/categories/:id/icon` | multipart `icon` | SVG (sanitized, square) or square PNG ≥ 96 px, ≤ 1 MB → `public/categories`; the old icon is deleted |
-| `DELETE /admin/categories/:id/icon` | | "Remove": clears the icon and deletes the file |
-| `DELETE /admin/categories/:id` | | **409** while any practice uses it, including soft-deleted ones ("Move them to another category first") |
-| `POST /admin/categories/:id/move-and-delete` | `{ "targetCategoryId": "…" }` | In one transaction: every practice of this category (soft-deleted ones too) moves to the target, then the category is deleted. Returns `{ movedCount, target: <category> }`. 400 if the target is this category or doesn't exist. Audit: `moved_category` per practice and `deleted` for the category |
+| `POST /admin/categories` | `{ name, description?, color?, sortOrder? }` | 201; `name` 1–20, `description` ≤ 60, `color` `#RRGGBB`; slug generated and kept unique |
+| `PATCH /admin/categories/:id` | any of the above | renaming regenerates the slug |
+| `PUT /admin/categories/:id/icon` | multipart `icon` | SVG (sanitized, square) or square PNG ≥ 96 px, ≤ 1 MB |
+| `DELETE /admin/categories/:id/icon` | | removes the icon |
+| `DELETE /admin/categories/:id` | | **409** while any practice uses it (soft-deleted ones included) |
+| `POST /admin/categories/:id/move-and-delete` | `{ "targetCategoryId": "…" }` | moves every practice to the target, then deletes; returns `{ movedCount, target }`; 400 for the same or an unknown target |
 
-A category appears in the app Library only once it has a published practice.
+### Audit log
 
-## Audit log
+Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId`, `action`, `changes` as `{ field: { from, to } }`). Actions:
+- `created`, `published` / `unpublished`, `featured` / `unfeatured`, `recommended` / `unrecommended`
+- `description_edited`, `moved_category`, `edited`
+- `audio_uploaded`, `cover_replaced`, `icon_replaced`
+- `deleted`, `user_blocked` / `user_unblocked`
 
-Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId`, `action`, `changes` as `{ field: { from, to } }`), one per kind of change:
+There is **no endpoint to read the audit log yet** (Overview "Recently updated" is pending).
 
-| Action | When |
-|---|---|
-| `created` | created (`changes.after` = initial fields) |
-| `published` / `unpublished` | status changed (single or bulk) |
-| `featured` / `unfeatured` | Featured on/off (the replaced practice gets `unfeatured` with `replacedBy`) |
-| `recommended` / `unrecommended` | Recommended on/off |
-| `description_edited` | description changed |
-| `moved_category` | meditation category changed (also "Move sessions & delete") |
-| `edited` | title, narrator, style, subtitle or pattern changed (categories: name, description, colour, order) |
-| `audio_uploaded`, `cover_replaced`, `icon_replaced` | file uploads |
-| `deleted` | soft delete (single or bulk), category deleted |
-| `user_blocked` / `user_unblocked` | `/admin/users/:id/status` |
+---
+
+# Store webhooks (server-to-server)
+
+Called by Apple and Google, not by the apps or the dashboard. They're authenticated by signature, not by a user token, and aren't rate-limited.
+
+| Endpoint | Auth | Responses |
+|---|---|---|
+| `POST /api/v1/webhooks/apple` | App Store Server Notifications V2 `{ "signedPayload": "<JWS>" }`, verified against Apple's root CA and the bundle ID | 200 `Received` / `Already received` (duplicate), 400 invalid signature or another app |
+| `POST /api/v1/webhooks/google` | Pub/Sub push with a Google-signed OIDC `Authorization: Bearer` token (audience + service account checked) | 200 `Received` / `Already received` (also for other packages, ignored), 400 not a Pub/Sub message, 401 bad token |
+
+Each notification is stored first, answered 200, then processed by re-reading the subscription from the store. Setup: [BILLING.md](BILLING.md#webhook-urls).
 
 # Rate limits
 
-Store webhooks (`/api/v1/webhooks/*`) are not rate-limited (signature-authenticated, shared store IPs).
+Per 15 minutes:
 
-Per 15 minutes: signed-in requests 600 per user (or per admin), anonymous requests 100 per IP; admin login shares the login limit, admin forgot-password shares the forgot-password limit and admin reset-password the OTP-verify limit; admin refresh 60 per IP; login and social sign-in 10, signup and email-change requests 10, OTP verify (incl. email-change verify) 10, OTP resend 3, forgot password 5 and contact form 5 per IP. Over the limit: 429.
+| What | Limit |
+|---|---|
+| Signed-in requests | 600 per user (or per admin) |
+| Anonymous requests | 100 per IP |
+| Login and social sign-in (app and admin) | 10 per IP |
+| Signup and email-change requests | 10 per IP |
+| OTP verify (incl. email-change verify; also admin reset-password) | 10 per IP |
+| OTP resend | 3 per IP |
+| Forgot password (app and admin) | 5 per IP |
+| Contact form | 5 per IP |
+| Admin session refresh | 60 per IP |
+
+Store webhooks are exempt. Over the limit: 429.
+
+# Missing APIs for integration
+
+| Client | Missing | Notes |
+|---|---|---|
+| Admin Dashboard | Subscription overview / statistics | counts by status (trial, subscribed), users last 30 days; production only |
+| Admin Dashboard | Subscription list + detail per user | filters plan / status / store / joined; user modal (trial ends, renews / ends, store, first charge, device) |
+| Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
+| Admin Dashboard | Earnings summary | wrap the existing `paymentService.earningsSummary` (production only) in a route |
+| Admin Dashboard | CSV export (Users, Earnings) | |
+| Admin Dashboard | Overview "Recently updated" (audit log read) | entries are already written |
+| Admin Dashboard | Admin delete of a user ("Delete account & data" in the user modal) | `userService.deleteAccount` exists; no admin route |
+| Mobile App | none required for billing | entitlement = `subscription.isActive`; a dedicated entitlement endpoint is not needed |

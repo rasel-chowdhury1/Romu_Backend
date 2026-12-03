@@ -5,6 +5,7 @@ import app from './app';
 import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
 import { logger } from './app/utils/logger';
+import { bcryptRoundsWarning } from './app/utils/passwordHash';
 import { startScheduledJobs, stopScheduledJobs } from './app/jobs';
 import { storeNotificationService } from './app/modules/storeNotification/storeNotification.service';
 
@@ -29,6 +30,8 @@ const warnAboutConfig = () => {
   if (config.NODE_ENV === 'production' && !config.cors_origins.length) {
     logger.warn('CORS_ORIGINS is not set: browsers (the Content Studio) cannot call the API');
   }
+  const bcryptWarning = bcryptRoundsWarning();
+  if (bcryptWarning) logger.warn(bcryptWarning);
 };
 
 async function main() {

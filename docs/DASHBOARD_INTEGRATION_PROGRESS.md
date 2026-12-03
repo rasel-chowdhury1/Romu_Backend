@@ -1,0 +1,121 @@
+# Dashboard Integration Progress
+
+Tracks [DASHBOARD_INTEGRATION_PLAN.md](DASHBOARD_INTEGRATION_PLAN.md). Update the status columns as work lands.
+
+**Legend:** ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked · ➖ out of scope
+
+**Current status (2026-12-01):** decisions B1–B9 approved. Phase 0 user-list hardening done. BE-8 migration **code**, report script and runbook (`docs/BCRYPT_MIGRATION.md`) done; nothing executed. `raseldev`/`romu` is the **development** DB. Dev migration **done and verified** (2026-12-02). Production config isn't in the repos and is waiting for identification; production migration needs its own backup + approval. **Phase 1 implemented and verified by automated checks; waiting for the owner's browser click-through.** Phase 1 has not started. Nothing is committed.
+
+## Decisions
+
+All approved by the owner on 2026-12-01.
+
+| ID | Topic | Decision | Date |
+|---|---|---|---|
+| B1 | Admin reset: link vs OTP | **Email link.** Remove `/verify-otp`. Forgot-password shows "check your email". `/reset-password` reads `?token`, then sends you to `/sign-in`. Backend `STUDIO_URL` must point at the dashboard. | 2026-12-01 |
+| B2 | Profile email change needs password | **A small dialog asks for the current password, only when the email changed.** | 2026-12-01 |
+| B3 | Plans read-only vs editable | **Read-only** prices and trial length; Save hidden. | 2026-12-01 |
+| B4 | Users page scope before the Phase 4 APIs | **"—"** for Plan, Renewal and Store; subscription filters, Delete and Export hidden. | 2026-12-01 |
+| B5 | Add Unblock to the user modal | **"Unblock"** button for blocked users. | 2026-12-01 |
+| B6 | Breathing session lengths | **1/3/5 min, read-only.** | 2026-12-01 |
+| B7 | Recently updated interim source | **Latest edited practices, without activity text**, until the audit-log API exists. | 2026-12-01 |
+| B8 | Move-and-delete target picker | **Category dropdown** inside the existing delete confirmation. | 2026-12-01 |
+| B9 | Legal editor format and placement | **Terms & Privacy under Settings, later phase, EN/LT switch.** | 2026-12-01 |
+| — | Backend user-list security | **Fix before the Users page** (no sensitive fields, never the hash, page-size cap, avatar URLs, tests, API.md). | 2026-12-01 |
+| — | Same-origin rewrite proxy (`next.config.ts`) | **Approved, done.** `/api/v1/:path*` → `${BACKEND_URL}/api/v1/:path*` (default `http://localhost:5000`; `BACKEND_URL` is read at build/start time) | 2026-12-01 |
+| — | Remove the template pages | **Approved, done.** Analytics, report, notification, notifications and legal/* removed, plus the components only they used | 2026-12-01 |
+
+## Phase 0: Backend hardening
+
+| Task | Status | Notes |
+|---|---|---|
+| BE-1 admin user serializer (allow-list, public avatar URL) | ✅ | `adminUsers.serializer.ts` `toAdminUserRow`: 14 fixed keys; `avatarUrl` goes through `toPublicMediaUrl` (null when empty). |
+| BE-2 block `fields` / verify the password exposure | ✅ | Probe before the fix: `?fields=password` / `?fields=+password` returned 200 **without** the hash, but let the caller choose the projection. Now any unknown parameter is a 400. |
+| BE-3/4/5 `/admin/users` list schema (limit cap, status allow-list) | ✅ | `adminUsers.validation.ts` strict query: `searchTerm` ≤100, `status` active\|blocked (exact; before, `status=act` matched), `sort` allow-list, `page` ≥1, `limit` 1–100 (before, 100000 was accepted). New `adminUsers.service.ts`; `userService.getAllUsers` removed. |
+| Tests + API.md | ✅ | `tests/admin/adminUsers.test.ts` (6 tests: shape/secrets, null avatar, 8 rejected queries, limits, exact filter + literal search, sort + paging). Full suite 345/345, typecheck and lint clean. API.md B3 updated. The Postman example for `/admin/users` still shows the old row shape. |
+| **BE-8a** Code: automatic re-hash, owner script, startup warning | ✅ | `utils/passwordHash.ts` (`bcryptRounds` with default 12, `hashSecret`, `needsRehash`, `upgradePasswordHash`, `bcryptRoundsWarning` for outside 10–14, logged in `server.ts`). Admin and app login re-hash the **same** password after a successful check, before the session is created, so a proxy timeout can't prevent it; failures are logged and never block sign-in. Every bcrypt hash call (both models, auth reset/change, OTP, migrateAdmins) uses `hashSecret`. The admin unknown-email dummy hash is now made at the configured cost (equal timing). New `npm run migrate:rehash-owner` (dry run by default since 2026-12-02; `:apply` writes) (`src/app/DB/rehashOwnerAdmin.ts`). `UserModel` lookup types corrected to documents. Tests: `tests/auth/passwordRehash.test.ts` (11). Full suite 356/356, typecheck and lint clean. README, CLAUDE.md updated. |
+| **BE-8b** Read-only cost check | 🟨 | **Development** (owner confirmed: `raseldev` / `romu` = dev): admins `$2b$20$` ×1, 0 users, 0 live codes, via the new `npm run check:bcrypt-costs`. **Production:** not identifiable from either repo. Backend has no remote, CI or deploy files; env is git-ignored; README documents `docker run --env-file .env.production`. The dashboard's `10.10.28.46:8047` didn't answer `/health`. Questions for the owner/DevOps are in `docs/BCRYPT_MIGRATION.md`. |
+| **BE-8c** Runbook + read-only report script | ✅ | `docs/BCRYPT_MIGRATION.md` (dev then prod; backup, dry run, run, config, verify, rollback; Docker commands). `src/app/DB/bcryptCostReport.ts` (`check:bcrypt-costs`, read-only, prints the DB host/name without credentials) + 2 tests (13 in the file). |
+| **BE-8d** Dev migration | ✅ 2026-12-02 | Owner hash `$2b$20$` → `$2b$12$`, password unchanged. **Deviation:** the "dry run" wrote, because PowerShell 5.1 drops `--` in `npm run x -- --dry-run`; the result was the approved end state. The script is now dry-run by default, with `migrate:rehash-owner:apply` to write. Backend `.env`: `BCRYPT_SALT_ROUNDS=12`; `STUDIO_URL=http://10.10.28.45:3000` added. Backend restarted (PID 9928). Verified: login direct 0.99 s (first, GeoIP load) / proxy 0.39 s; profile, refresh, logout OK; forgot-password 200; full reset end to end on a temporary example.com admin (since deleted). Details in `docs/BCRYPT_MIGRATION.md`. |
+| **BE-8e** Production migration | ⛔ waiting for env identification, separate backup and approval | |
+| Backend `STUDIO_URL` for B1 reset links | ✅ dev (2026-12-02: `http://10.10.28.45:3000`); prod pending | Forgot-password returned 503 before this was set. Prod = the dashboard's public HTTPS origin. Links go to `{STUDIO_URL}/reset-password?token=…`, which the dashboard serves. |
+
+## Phase 1: Foundation + Auth
+
+| Task | Status | Notes |
+|---|---|---|
+| Dashboard `.env.local` `BACKEND_URL=http://10.10.28.45:7010` | ✅ | Owner-specified dev API (2026-12-02). A build with no shell override shows the rewrite `/api/v1/:path*` → `http://10.10.28.45:7010/api/v1/:path*`; refresh (401 + cleared cookie) and the unknown-route 404 come from the backend. `.env.example` keeps the `localhost:5000` default. Restart the dashboard dev server to pick it up. |
+| Rewrite proxy + env config | ✅ | Cookie lifecycle verified through the proxy (rotation, `Path=/api/v1/admin/auth; HttpOnly; SameSite=Lax`, logout clears). The login timeout was fixed by BE-8d (proxy login now 0.37–0.39 s). Next's proxy timeout is 30 s: check `experimental.proxyTimeout` before audio uploads (Phase 2). `API_BASE = "/api/v1"` lives in `lib/api/client.ts`. |
+| API client, errors, single-flight refresh | ✅ | `lib/api/client.ts`: `apiRequest` (Bearer, one refresh + retry on 401, then `sessionEnded`), `publicRequest`, shared single-flight `refreshSession`, access token in memory only, non-JSON and network errors become `ApiError`. `lib/api/errors.ts`: `ApiError`, `errorMessage` (field message for "Validation Error", 429 text), `toastApiError`. `lib/api/auth.ts`, `lib/api/settings.ts`. No new dependencies. |
+| Types (`types/api.ts`), formatters | ✅ | Envelope, `PageMeta`, `Admin`, `AdminSession`, `UpdateProfileInput`. `lib/format-date.ts` `formatLastSignIn`. More types arrive with each phase. |
+| Hooks: query, mutation, debounce | ➖ moved to Phase 2 | Not needed for auth; added with the first list page. |
+| AuthProvider + AuthGate | ✅ | `components/auth/auth-provider.tsx` (restores the session on load via refresh, `signIn` / `signOut` / `updateAdmin`, `safeNextPath`) in the root layout. `auth-gate.tsx` wraps `(dashboard)/dashboard/layout.tsx`: loader while restoring; `/sign-in` after a sign-out, `/sign-in?next=<path>` when the session ended (toast). `LoadingScreen` extracted from `app/loading.tsx`. |
+| Sign-in (A1) | ✅ | Real login; "Keep me signed in" maps to `keepSignedIn`; dummy pre-filled credentials removed; already signed in → `next`; Suspense for `useSearchParams`. |
+| Forgot / reset (A4, A5) | ✅ | B1: "Send reset link", then a "Check your email" state. `/reset-password?token=…` → reset → `/sign-in`; a used, expired or missing token shows "Link expired" with "Request a new link". `/verify-otp` removed. |
+| Logout (A3), sidebar profile (S1) | ✅ | Sidebar shows the admin's name, email and initial; logout calls the API. |
+| Settings: profile (S1/S2), password (S3), sign-out card | ✅ | Profile from the session; email change opens the B2 password dialog; password change swaps in the new access token ("Other devices were signed out"); sign-out card shows the real email and "Last sign-in … from {city}". Dummy pre-filled passwords removed. Plans section unchanged (Phase 3, B3). |
+| Verification | 🟨 | **Automated:** dashboard tsc + `next build` pass; lint 8 = pre-existing (0 new). Client harness: **24/24** — the real `lib/api` code compiled and run against the live backend through the proxy (login, reload-restore, expired-token retry, 3 concurrent 401s → 1 refresh, profile, email change with/without password, password change + token swap, logout, dead-session handler, bogus reset token, forgot-password). Used a temporary `@example.com` admin, since deleted; owner untouched. Pages: all 200, `/verify-otp` 404, `/dashboard/*` server HTML shows only the loader. **Still needed: a click-through in a real browser by the owner** (no browser automation here). |
+
+## Phase 2: Content
+
+| Task | APIs | Status | Notes |
+|---|---|---|---|
+| Categories list / edit / create | C1, C3, C4 | ⬜ | |
+| Category icon replace / remove | C5, C6 | ⬜ | |
+| Category delete / move-and-delete | C7, C8 | ⬜ | Depends on B8 |
+| Practice list: tabs, filters, pagination, counts | P1, C1 | ⬜ | |
+| Practice bulk actions | P6 | ⬜ | |
+| Meditation edit + create | P2–P5, C1 | ⬜ | |
+| Meditation audio + cover upload | P7, P8 | ⬜ | |
+| Breathing edit + create | P2–P5 | ⬜ | Depends on B6 |
+| Breathing icon upload | P9 | ⬜ | |
+| Overview library counts (interim) | P1, C1 | ⬜ | |
+
+## Phase 3: Settings + Users
+
+| Task | APIs | Status | Notes |
+|---|---|---|---|
+| Settings profile | S1, S2 | ⬜ | Depends on B2 |
+| Settings password | S3 | ⬜ | |
+| Settings plans | S4 | ⬜ | Depends on B3 |
+| Settings sign-out card | A3 | ⬜ | |
+| Users list + search + pagination | U1 | ⬜ | After Phase 0 |
+| Block / unblock | U2 | ⬜ | Depends on B5 |
+
+## Phase 4: New backend APIs, then integration
+
+| Backend endpoint | Backend | Frontend |
+|---|---|---|
+| M3 users + subscription, counts, detail | ⬜ | ⬜ |
+| M7 admin delete user | ⬜ | ⬜ |
+| M4 payments list | ⬜ | ⬜ |
+| M5 earnings summary | ⬜ | ⬜ |
+| M1 overview stats | ⬜ | ⬜ |
+| M2 audit-log read | ⬜ | ⬜ |
+| M6 CSV export (users, payments) | ⬜ | ⬜ |
+
+## Phase 5: Deferred
+
+| Task | Status |
+|---|---|
+| Legal editor (B9) | ⬜ |
+| Notifications / push (FCM) | ➖ |
+| Analytics / report template pages | ✅ removed |
+| Remove template pages | ✅ |
+| Remove leftover template code (topbar, notification bell, overview table, profile-security card, NotificationsProvider + mock notifications) and the packages `recharts`, `react-quill-new`, `quill` | ✅ |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-01 | Inventory, plan and tracker created. |
+| 2026-12-01 | Dashboard: rewrite proxy added (`next.config.ts`, `BACKEND_URL` in `.env.Example`). Removed 9 template pages and the 8 components only they used (`components/charts`, `distributors_report_page`, `notification_page`, `legal_page`). tsc and `next build` pass; lint went from 75 to 26 problems (all pre-existing). |
+| 2026-12-01 | Dashboard cleanup: removed `layout/topbar.tsx`, `layout/notification-bell.tsx` (the only link to a deleted route), `overview_page/overview_table.tsx`, `setting_page/profile_security.tsx`, `lib/notifications-store.tsx` and its provider in `app/layout.tsx`; uninstalled `recharts`, `react-quill-new`, `quill` (no imports left). Kept the generic `components/ui/*` primitives and `lib/format-relative-time.ts` for later phases. tsc and build pass; lint is down to 8 problems (all pre-existing). Verified the proxy cookie lifecycle; found BE-8 (bcrypt cost 20). |
+| 2026-12-01 | Decisions B1–B9 approved. Backend: hardened `GET /admin/users` (BE-1–5) with a strict query schema, allow-list serializer, limit cap 100, exact status match and public avatar URLs; added `tests/admin/adminUsers.test.ts`; updated API.md and the inventory. Full suite 345/345. |
+| 2026-12-01 | BE-8 code: automatic password re-hash on sign-in (admin + app), `migrate:rehash-owner` script with `--dry-run`, startup warning outside 10–14, unified `hashSecret`, cost-matched dummy hash; 11 new tests, 356/356. Read-only cost check on the local `.env` DB: 1 admin at cost 20, no user passwords, no live codes. Config and owner script **not** applied (production DB to be confirmed). |
+| 2026-12-01 | Owner: `raseldev`/`romu` is development; no migration or `.env` change yet. Investigated production config (none in the repos; questions recorded). Added `npm run check:bcrypt-costs` (read-only) + tests and `docs/BCRYPT_MIGRATION.md` (dev → prod runbook). Ran the report on dev only (read-only). |
+| 2026-12-02 | Dashboard `.env.local`: `BACKEND_URL=http://10.10.28.45:7010` (owner-specified) and proxy verified. Confirmed with read-only checks that the backend on `:7010` (`npm run dev` in this repo) uses the dev DB `raseldev`/`romu`. No migration run, no backend `.env` change. |
+| 2026-12-02 | Owner: the reset link page wasn't interactive (eye icons) and showed "Link expired". Causes: (1) the email link opens `http://10.10.28.45:3000` and Next 16 blocks dev resources for unlisted hosts (`/_next/webpack-hmr` 403 from that origin) → added `allowedDevOrigins` from `ALLOWED_DEV_ORIGINS` (`.env.local` = `10.10.28.45`, key in `.env.Example`; `next dev` only); now 404 like localhost. (2) Four links were requested (04:34, 04:44, 04:48, 05:19 UTC); each new request cancels the earlier ones (backend rule) and the 04:48 link expired at 05:18, so "Link expired" was correct; none was used and the password is unchanged. Copy now says only the newest link works. |
+| 2026-12-02 | Owner's browser login on `:3000` returned 500. Cause: the dev server was started (09:42) before `BACKEND_URL` was added to `.env.local` (09:54), so the proxy still targeted the default `localhost:5000` (log: `Failed to proxy http://localhost:5000/...`). Fixed by touching `next.config.ts` (content unchanged) so `next dev` reloaded its config; a proxy login now reaches `:7010`. The client now shows "Can't reach the Romù API server" for a proxy 5xx without JSON. **Remember:** restart `next dev` after changing `BACKEND_URL`. |
+| 2026-12-02 | **Phase 1 (dashboard auth) implemented**: API client + auth/settings modules, AuthProvider/AuthGate, sign-in, forgot/reset (email link, `/verify-otp` removed), sidebar profile + logout, Settings profile (B2 dialog), password, sign-out card. tsc and build pass; lint unchanged (8 pre-existing); client harness 24/24 against the live backend through the proxy. Waiting for the owner's browser click-through. |
+| 2026-12-02 | **Dev bcrypt migration done and verified** (see BE-8d). `rehashOwnerAdmin` now dry-runs unless `--apply` (new `migrate:rehash-owner:apply`); README, CLAUDE.md and the runbook updated. Production untouched. |

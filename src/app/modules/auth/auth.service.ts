@@ -1,8 +1,8 @@
-import bcrypt from 'bcrypt';
 import httpStatus from 'http-status';
 import config from '../../config';
 import AppError from '../../error/AppError';
 import { otpSendEmail } from '../../utils/eamilNotifiacation';
+import { hashSecret, upgradePasswordHash } from '../../utils/passwordHash';
 import {
   createToken,
   TOKEN_PURPOSE,
@@ -28,6 +28,9 @@ const login = async (payload: TLogin & TClientContext) => {
   if (!user.password || !(await User.isPasswordMatched(payload.password, user.password))) {
     throw new AppError(httpStatus.BAD_REQUEST, 'Password does not match');
   }
+
+  // Verified: move an old-cost hash to BCRYPT_SALT_ROUNDS (same password).
+  await upgradePasswordHash(user, payload.password, `user ${user._id}`);
 
   if (!user.emailVerifiedAt) {
     throw new AppError(
@@ -179,10 +182,7 @@ const resetPassword = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'OTP not verified');
   }
 
-  const hashedPassword = await bcrypt.hash(
-    newPassword,
-    Number(config.bcrypt_salt_rounds)
-  );
+  const hashedPassword = await hashSecret(newPassword);
 
   const result = await User.findOneAndUpdate(
     { _id: userId, status: 'active' },
@@ -222,10 +222,7 @@ const changePassword = async ({
     throw new AppError(httpStatus.FORBIDDEN, 'Old password does not match');
   }
 
-  const hashedPassword = await bcrypt.hash(
-    newPassword,
-    Number(config.bcrypt_salt_rounds)
-  );
+  const hashedPassword = await hashSecret(newPassword);
 
   const result = await User.findByIdAndUpdate(
     userId,
