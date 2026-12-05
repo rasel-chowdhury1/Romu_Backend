@@ -12,7 +12,28 @@ import { authServices } from '../../src/app/modules/auth/auth.service';
 import { Category } from '../../src/app/modules/category/category.model';
 import { Practice } from '../../src/app/modules/practice/practice.model';
 import { AuditLog } from '../../src/app/modules/auditLog/auditLog.model';
-import { UPLOAD_TMP_DIR } from '../../src/app/middleware/diskUpload';
+import { sweepUploadTmpDir, UPLOAD_TMP_DIR } from '../../src/app/middleware/diskUpload';
+import http from 'http';
+import { once } from 'events';
+import { AddressInfo } from 'net';
+
+// Temp uploads currently on disk (a file can vanish between list and stat).
+const tmpUploads = () =>
+  (fs.existsSync(UPLOAD_TMP_DIR) ? fs.readdirSync(UPLOAD_TMP_DIR) : []).flatMap((name) => {
+    try {
+      return [{ name, size: fs.statSync(path.join(UPLOAD_TMP_DIR, name)).size }];
+    } catch {
+      return [];
+    }
+  });
+
+const waitFor = async (check: () => boolean, timeoutMs = 5000) => {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeoutMs) throw new Error('waitFor timed out');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+};
 
 type Call = Awaited<ReturnType<typeof studio>>['call'];
 
@@ -22,6 +43,7 @@ const png = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: '#7aa' } }).png().toBuffer();
 
 let call: Call;
+let accessToken: string;
 let adminId: string;
 let sleep: string;
 let calm: string;
@@ -65,6 +87,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   const s = await studio();
   call = s.call;
+  accessToken = s.accessToken;
   adminId = s.admin._id.toString();
   sleep = (await Category.create({ name: 'For sleep', slug: 'for-sleep' }))._id.toString();
   calm = (await Category.create({ name: 'Calm down', slug: 'calm-down' }))._id.toString();
@@ -360,6 +383,55 @@ describe('uploads', () => {
     await new Promise((r) => setTimeout(r, 50));
     const leftovers = fs.existsSync(UPLOAD_TMP_DIR) ? fs.readdirSync(UPLOAD_TMP_DIR) : [];
     expect(leftovers).toEqual([]);
+  });
+
+  it('removes the partial temp file when the client aborts mid-upload (Studio cancel)', async () => {
+    const id = await meditation();
+    const server = http.createServer(app).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    try {
+      const boundary = 'romu-abort-test';
+      const req = http.request({
+        host: '127.0.0.1',
+        port,
+        method: 'PUT',
+        path: `/api/v1/admin/practices/${id}/audio`,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': String(50 * 1024 * 1024), // never fully sent
+        },
+      });
+      req.on('error', () => undefined);
+      req.write(`--${boundary}\r\nContent-Disposition: form-data; name="audio"; filename="long.mp3"\r\nContent-Type: audio/mpeg\r\n\r\n`);
+      req.write(Buffer.alloc(512 * 1024, 1));
+
+      await waitFor(() => tmpUploads().some((f) => f.size > 0)); // partial file on disk
+      req.destroy(); // the client cancels
+      await waitFor(() => tmpUploads().length === 0);
+      expect((await Practice.findById(id))!.meditation!.audioUrl).toBeFalsy();
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it('sweepUploadTmpDir removes only stale temp uploads', async () => {
+    fs.mkdirSync(UPLOAD_TMP_DIR, { recursive: true });
+    const stale = path.join(UPLOAD_TMP_DIR, 'stale-test.upload');
+    const fresh = path.join(UPLOAD_TMP_DIR, 'fresh-test.upload');
+    fs.writeFileSync(stale, 'x');
+    fs.writeFileSync(fresh, 'x');
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    fs.utimesSync(stale, twoHoursAgo, twoHoursAgo);
+    try {
+      expect(await sweepUploadTmpDir()).toBe(1);
+      expect(fs.existsSync(stale)).toBe(false);
+      expect(fs.existsSync(fresh)).toBe(true);
+    } finally {
+      fs.rmSync(stale, { force: true });
+      fs.rmSync(fresh, { force: true });
+    }
   });
 
   it('breathing icon: malicious SVG is cleaned before it is stored', async () => {

@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import app from './app';
 import config from './app/config';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
+import { sweepUploadTmpDir } from './app/middleware/diskUpload';
 import { logger } from './app/utils/logger';
 import { bcryptRoundsWarning } from './app/utils/passwordHash';
 import { startScheduledJobs, stopScheduledJobs } from './app/jobs';
@@ -51,6 +52,11 @@ async function main() {
 
     // Scheduled jobs; job_locks make them safe with several instances
     startScheduledJobs();
+
+    // Temp uploads left over from a crash (aborted ones are removed at once)
+    sweepUploadTmpDir()
+      .then((n) => n && logger.info(`Removed ${n} stale temp upload(s)`))
+      .catch((err) => logger.warn(`Temp upload sweep failed: ${(err as Error).message}`));
 
     server = createServer(app);
     server.listen(Number(config.port), () => {
