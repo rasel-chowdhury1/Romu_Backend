@@ -110,10 +110,10 @@ Category JSON: `{ id, name, description, slug, iconUrl, icon{…}|null, color (#
 
 | # | Method + path | Request | Response `data` | Page | Backend | FE | Issues |
 |---|---|---|---|---|---|---|---|
-| C1 | `GET /admin/categories` | none | `category[]`, not paginated, Library order | `/dashboard/categories`; category filter and picker on the meditation list and edit pages | ✅ | ⬜ | Replaces the 4 hard-coded categories on 3 pages. |
+| C1 | `GET /admin/categories` | none | `category[]`, not paginated, Library order | `/dashboard/categories`; category filter and picker on the meditation list and edit pages | ✅ | ✅ | Replaces the 4 hard-coded categories on 3 pages. |
 | C2 | `GET /admin/categories/:id` | none | category | categories edit panel | ✅ | ⬜ | Optional: the list already has every field. |
-| C3 | `POST /admin/categories` | `{ name* (1–20), description? (≤60), color?, sortOrder? }`, strict | category (201) | Add-category modal | ✅ | ⬜ | The modal's icon dropzone needs a second call (C5) after create. |
-| C4 | `PATCH /admin/categories/:id` | same fields, at least one | category | edit panel → Save | ✅ | ⬜ | Renaming regenerates `slug`. Use the server value; the UI computes its own today. |
+| C3 | `POST /admin/categories` | `{ name* (1–20), description? (≤60), color?, sortOrder? }`, strict | category (201) | Add-category modal | ✅ | ✅ | The modal's icon dropzone needs a second call (C5) after create. |
+| C4 | `PATCH /admin/categories/:id` | same fields, at least one | category | edit panel → Save | ✅ | ✅ | Renaming regenerates `slug`. Use the server value; the UI computes its own today. |
 | C5 | `PUT /admin/categories/:id/icon` | multipart `icon` | category | edit panel → Replace | ✅ | ⬜ | |
 | C6 | `DELETE /admin/categories/:id/icon` | none | category | edit panel → Remove | ✅ | ⬜ | |
 | C7 | `DELETE /admin/categories/:id` | none | none | (only if empty) | ✅ | ⬜ | 409 while any practice uses it. |

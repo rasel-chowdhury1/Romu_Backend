@@ -4,7 +4,7 @@ Tracks [DASHBOARD_INTEGRATION_PLAN.md](DASHBOARD_INTEGRATION_PLAN.md). Update th
 
 **Legend:** ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked · ➖ out of scope
 
-**Current status (2026-12-01):** decisions B1–B9 approved. Phase 0 user-list hardening done. BE-8 migration **code**, report script and runbook (`docs/BCRYPT_MIGRATION.md`) done; nothing executed. `raseldev`/`romu` is the **development** DB. Dev migration **done and verified** (2026-12-02). Production config isn't in the repos and is waiting for identification; production migration needs its own backup + approval. **Phase 1 implemented and verified by automated checks; waiting for the owner's browser click-through.** Phase 1 has not started. Nothing is committed.
+**Current status (2026-12-05):** decisions B1–B9 approved. Phase 0 done except production (BE-8b/BE-8e, prod `STUDIO_URL`): `raseldev`/`romu` is the **development** DB, and the dev bcrypt migration is done and verified (2026-12-02). Production config isn't in the repos and is waiting for identification; the production migration needs its own backup + approval. **Phase 1 done and signed off by the owner after a browser click-through (2026-12-05).** **Phase 2 started:** Categories list/create/edit (C1, C3, C4) done and signed off (2026-12-05); next is category icons (C5, C6). **Commits (dashboard, not pushed):** Phase 1 + template cleanup = `927f329` (config/proxy), `93f976e` (API client + auth provider/gate), `6d95f2f` (template removal), `df1dd12` (auth pages, sidebar, settings), all 2026-12-05; Categories = `a748862`. Backend Phase 0 is in `8d4aed6`.
 
 ## Decisions
 
@@ -48,19 +48,19 @@ All approved by the owner on 2026-12-01.
 | Rewrite proxy + env config | ✅ | Cookie lifecycle verified through the proxy (rotation, `Path=/api/v1/admin/auth; HttpOnly; SameSite=Lax`, logout clears). The login timeout was fixed by BE-8d (proxy login now 0.37–0.39 s). Next's proxy timeout is 30 s: check `experimental.proxyTimeout` before audio uploads (Phase 2). `API_BASE = "/api/v1"` lives in `lib/api/client.ts`. |
 | API client, errors, single-flight refresh | ✅ | `lib/api/client.ts`: `apiRequest` (Bearer, one refresh + retry on 401, then `sessionEnded`), `publicRequest`, shared single-flight `refreshSession`, access token in memory only, non-JSON and network errors become `ApiError`. `lib/api/errors.ts`: `ApiError`, `errorMessage` (field message for "Validation Error", 429 text), `toastApiError`. `lib/api/auth.ts`, `lib/api/settings.ts`. No new dependencies. |
 | Types (`types/api.ts`), formatters | ✅ | Envelope, `PageMeta`, `Admin`, `AdminSession`, `UpdateProfileInput`. `lib/format-date.ts` `formatLastSignIn`. More types arrive with each phase. |
-| Hooks: query, mutation, debounce | ➖ moved to Phase 2 | Not needed for auth; added with the first list page. |
+| Hooks: query, mutation, debounce | ➖ moved to Phase 2 | Not needed for auth. `useApiQuery` added with Categories; mutation/debounce come with the practice list. |
 | AuthProvider + AuthGate | ✅ | `components/auth/auth-provider.tsx` (restores the session on load via refresh, `signIn` / `signOut` / `updateAdmin`, `safeNextPath`) in the root layout. `auth-gate.tsx` wraps `(dashboard)/dashboard/layout.tsx`: loader while restoring; `/sign-in` after a sign-out, `/sign-in?next=<path>` when the session ended (toast). `LoadingScreen` extracted from `app/loading.tsx`. |
 | Sign-in (A1) | ✅ | Real login; "Keep me signed in" maps to `keepSignedIn`; dummy pre-filled credentials removed; already signed in → `next`; Suspense for `useSearchParams`. |
 | Forgot / reset (A4, A5) | ✅ | B1: "Send reset link", then a "Check your email" state. `/reset-password?token=…` → reset → `/sign-in`; a used, expired or missing token shows "Link expired" with "Request a new link". `/verify-otp` removed. |
 | Logout (A3), sidebar profile (S1) | ✅ | Sidebar shows the admin's name, email and initial; logout calls the API. |
 | Settings: profile (S1/S2), password (S3), sign-out card | ✅ | Profile from the session; email change opens the B2 password dialog; password change swaps in the new access token ("Other devices were signed out"); sign-out card shows the real email and "Last sign-in … from {city}". Dummy pre-filled passwords removed. Plans section unchanged (Phase 3, B3). |
-| Verification | 🟨 | **Automated:** dashboard tsc + `next build` pass; lint 8 = pre-existing (0 new). Client harness: **24/24** — the real `lib/api` code compiled and run against the live backend through the proxy (login, reload-restore, expired-token retry, 3 concurrent 401s → 1 refresh, profile, email change with/without password, password change + token swap, logout, dead-session handler, bogus reset token, forgot-password). Used a temporary `@example.com` admin, since deleted; owner untouched. Pages: all 200, `/verify-otp` 404, `/dashboard/*` server HTML shows only the loader. **Still needed: a click-through in a real browser by the owner** (no browser automation here). |
+| Verification | ✅ 2026-12-05 | **Signed off:** owner's browser click-through passed (2026-12-05). **Automated:** dashboard tsc + `next build` pass; lint 8 = pre-existing (0 new). Client harness: **24/24** — the real `lib/api` code compiled and run against the live backend through the proxy (login, reload-restore, expired-token retry, 3 concurrent 401s → 1 refresh, profile, email change with/without password, password change + token swap, logout, dead-session handler, bogus reset token, forgot-password). Used a temporary `@example.com` admin, since deleted; owner untouched. Pages: all 200, `/verify-otp` 404, `/dashboard/*` server HTML shows only the loader. |
 
 ## Phase 2: Content
 
 | Task | APIs | Status | Notes |
 |---|---|---|---|
-| Categories list / edit / create | C1, C3, C4 | ⬜ | |
+| Categories list / edit / create | C1, C3, C4 | ✅ 2026-12-05 | Dashboard `a748862`. `lib/api/categories.ts` (`categoriesApi.list/create/update`), `hooks/use-api-query.ts` (`useApiQuery`: abort on deps change, `refetch`, `setData`), `Category*` types; mock `CategoryItem`/`INITIAL_CATEGORIES` removed. Page: real list (Library order) with skeleton, error + Retry, empty state; counts from `sessions`; icon tile = `iconUrl` `<img>`, else the old lucide glyph by slug on `color`. Edit panel sends only changed, trimmed fields (the server validates trimmed values but stores what was sent), shows the server slug, re-keys on save. Add modal creates, appends and selects. Icon Replace/Remove, the modal dropzone and "Move sessions & delete" are **disabled ("Coming soon")** until C5–C8. Verified: tsc, `next build`, lint 8 pre-existing (0 new); **owner browser check passed** (list, create, duplicate slug, rename, 20/60 limits, error/retry, Coming soon). Not run: the live API harness (temp dev admin not permitted) and backend jest (in-memory MongoDB won't start on this machine: exit 3221225781, likely missing VC++ redistributable). |
 | Category icon replace / remove | C5, C6 | ⬜ | |
 | Category delete / move-and-delete | C7, C8 | ⬜ | Depends on B8 |
 | Practice list: tabs, filters, pagination, counts | P1, C1 | ⬜ | |
@@ -75,10 +75,10 @@ All approved by the owner on 2026-12-01.
 
 | Task | APIs | Status | Notes |
 |---|---|---|---|
-| Settings profile | S1, S2 | ⬜ | Depends on B2 |
-| Settings password | S3 | ⬜ | |
+| Settings profile | S1, S2 | ✅ | Built in Phase 1 (B2 password dialog). |
+| Settings password | S3 | ✅ | Built in Phase 1. |
 | Settings plans | S4 | ⬜ | Depends on B3 |
-| Settings sign-out card | A3 | ⬜ | |
+| Settings sign-out card | A3 | ✅ | Built in Phase 1. |
 | Users list + search + pagination | U1 | ⬜ | After Phase 0 |
 | Block / unblock | U2 | ⬜ | Depends on B5 |
 
@@ -119,3 +119,7 @@ All approved by the owner on 2026-12-01.
 | 2026-12-02 | Owner's browser login on `:3000` returned 500. Cause: the dev server was started (09:42) before `BACKEND_URL` was added to `.env.local` (09:54), so the proxy still targeted the default `localhost:5000` (log: `Failed to proxy http://localhost:5000/...`). Fixed by touching `next.config.ts` (content unchanged) so `next dev` reloaded its config; a proxy login now reaches `:7010`. The client now shows "Can't reach the Romù API server" for a proxy 5xx without JSON. **Remember:** restart `next dev` after changing `BACKEND_URL`. |
 | 2026-12-02 | **Phase 1 (dashboard auth) implemented**: API client + auth/settings modules, AuthProvider/AuthGate, sign-in, forgot/reset (email link, `/verify-otp` removed), sidebar profile + logout, Settings profile (B2 dialog), password, sign-out card. tsc and build pass; lint unchanged (8 pre-existing); client harness 24/24 against the live backend through the proxy. Waiting for the owner's browser click-through. |
 | 2026-12-02 | **Dev bcrypt migration done and verified** (see BE-8d). `rehashOwnerAdmin` now dry-runs unless `--apply` (new `migrate:rehash-owner:apply`); README, CLAUDE.md and the runbook updated. Production untouched. |
+| 2026-12-05 | `next dev` crashed with a Turbopack panic ("Next.js package not found" during HMR), and the browser's reload loop sent a burst of `POST /admin/auth/refresh` → 401 (one per reload, expected with no refresh cookie). Pinned `turbopack.root` in `next.config.ts`. Fix: stop `next dev`, delete `.next`, restart. |
+| 2026-12-05 | **Phase 1 signed off** (owner browser click-through). Status line corrected (Phase 2 not started; backend Phase 0 committed in `8d4aed6`). Phase 3 Settings profile/password/sign-out card marked done (built in Phase 1); only S4, U1, U2 remain. Dashboard Phase 1 committed in logical commits (not pushed). |
+| 2026-12-05 | Correction: the Phase 1 dashboard work was still uncommitted when the line above was written. It was committed this day as `927f329`, `93f976e`, `6d95f2f`, `df1dd12` (not pushed). |
+| 2026-12-05 | **Phase 2 started: Categories list/create/edit (C1, C3, C4) done**, dashboard `a748862` (not pushed); owner browser check passed. Icons (C5/C6) and delete (C7/C8) are disabled "Coming soon". `10.10.28.45:7010` timed out from this machine during the session (`localhost:7010` fine). |
