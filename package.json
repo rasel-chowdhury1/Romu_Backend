@@ -17,6 +17,8 @@
     "check:bcrypt-costs": "ts-node --transpile-only src/app/DB/bcryptCostReport.ts",
     "seed:test-practices": "ts-node --transpile-only scripts/seedTestPractices.ts",
     "seed:test-practices:clean": "ts-node --transpile-only scripts/seedTestPractices.ts --clean",
+    "seed:test-users": "ts-node --transpile-only scripts/seedTestUsers.ts",
+    "seed:test-users:clean": "ts-node --transpile-only scripts/seedTestUsers.ts --clean",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "start:prod": "node ./dist/server.js"
   },
