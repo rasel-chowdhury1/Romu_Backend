@@ -767,7 +767,7 @@ Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below
 }
 ```
 
-`country`, `onboardingGoal`, `emailVerifiedAt`, `blockedAt`, `lastActiveAt` and `avatarUrl` are `null` when not set.
+`country`, `onboardingGoal`, `emailVerifiedAt`, `blockedAt`, `lastActiveAt` and `avatarUrl` are `null` when not set. `stats.currentStreak` is the effective streak (0 once a day was missed in the user's timezone), as in the app.
 
 Plans, subscription status, renewal dates and CSV export for this page are **pending** (B2).
 

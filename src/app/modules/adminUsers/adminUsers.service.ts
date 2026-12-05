@@ -19,7 +19,7 @@ type ListQuery = {
   limit?: number | string;
 };
 
-const listUsers = async (query: ListQuery) => {
+const listUsers = async (query: ListQuery, now = new Date()) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Number(query.limit) || ADMIN_USERS_DEFAULT_LIMIT;
 
@@ -48,7 +48,7 @@ const listUsers = async (query: ListQuery) => {
 
   return {
     meta: { page, limit, total, totalPage: Math.ceil(total / limit) },
-    data: users.map(toAdminUserRow),
+    data: users.map((u) => toAdminUserRow(u, now)),
   };
 };
 

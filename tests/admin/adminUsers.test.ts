@@ -5,6 +5,7 @@ import { studio } from '../helpers/admins';
 import { User } from '../../src/app/modules/user/user.model';
 import { toPublicMediaUrl } from '../../src/app/storage';
 import { ADMIN_USERS_MAX_LIMIT } from '../../src/app/modules/adminUsers/adminUsers.constants';
+import { adminUsersService } from '../../src/app/modules/adminUsers/adminUsers.service';
 
 beforeAll(async () => {
   await connectTestDb();
@@ -81,6 +82,20 @@ describe('GET /admin/users: response shape', () => {
     const { call } = await studio();
     const res = await call('get', '/users').expect(200);
     expect(res.body.data[0].avatarUrl).toBeNull();
+  });
+
+  it('shows the effective streak: 0 once a day was missed in the user timezone', async () => {
+    const live = await createVerifiedUser('live@example.com');
+    const stale = await createVerifiedUser('stale@example.com');
+    const stats = (lastPracticeDate: string) => ({ currentStreak: 5, bestStreak: 7, lastPracticeDate, totalSessions: 9, totalSeconds: 600 });
+    await User.updateOne({ _id: live._id }, { timezone: 'Europe/Vilnius', stats: stats('2026-12-04') });
+    await User.updateOne({ _id: stale._id }, { timezone: 'Europe/Vilnius', stats: stats('2026-12-02') });
+
+    // 2026-12-05 10:00 in Vilnius: yesterday keeps the streak, three days ago doesn't.
+    const { data } = await adminUsersService.listUsers({ sort: 'email' }, new Date('2026-12-05T08:00:00Z'));
+    const byEmail = Object.fromEntries(data.map((u) => [u.email, u.stats]));
+    expect(byEmail['live@example.com']).toMatchObject({ currentStreak: 5, bestStreak: 7 });
+    expect(byEmail['stale@example.com']).toMatchObject({ currentStreak: 0, bestStreak: 7, totalSessions: 9 });
   });
 });
 

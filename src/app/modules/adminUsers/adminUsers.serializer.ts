@@ -1,5 +1,6 @@
 import { toPublicMediaUrl } from '../../storage';
 import { TUser } from '../user/user.interface';
+import { effectiveCurrentStreak } from '../practiceSession/streak';
 
 // One row of the Studio Users table. An allow-list: never add password,
 // appAccountToken, socialAccounts or notificationPreferences here.
@@ -24,7 +25,8 @@ type UserRowDoc = Pick<
   | 'stats'
 >;
 
-export const toAdminUserRow = (u: UserRowDoc) => ({
+// stats.currentStreak is the effective streak (0 once a day was missed), as in the app.
+export const toAdminUserRow = (u: UserRowDoc, now = new Date()) => ({
   id: u._id.toString(),
   name: u.name ?? '',
   email: u.email,
@@ -39,7 +41,7 @@ export const toAdminUserRow = (u: UserRowDoc) => ({
   lastActiveAt: u.lastActiveAt ?? null,
   createdAt: u.createdAt ?? null,
   stats: {
-    currentStreak: u.stats?.currentStreak ?? 0,
+    currentStreak: effectiveCurrentStreak(u.stats, u.timezone, now),
     bestStreak: u.stats?.bestStreak ?? 0,
     lastPracticeDate: u.stats?.lastPracticeDate ?? null,
     totalSessions: u.stats?.totalSessions ?? 0,
