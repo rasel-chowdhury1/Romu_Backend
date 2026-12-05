@@ -86,7 +86,7 @@ Upload checks (all by content, never by file name or declared type):
 | Breathing / category icon | SVG (sanitized: no scripts, handlers, `foreignObject`, links, `<use>`, animations or external references; square `viewBox`) or square PNG ≥ 96 px, 1 MB | SVG, or PNG (≤ 512 px) |
 | Meditation audio | M4A/MP3/AAC by magic bytes **and** ffprobe (container and codec must match), up to `AUDIO_MAX_UPLOAD_MB` (200) | as uploaded under `private/audio`; duration, codec and bitrate read with ffprobe |
 
-Audio is streamed to a temp file (never held in memory), checked, streamed to storage, and the temp file is deleted when the response ends, whatever happened. Images are re-encoded with `sharp`, which drops EXIF and other metadata.
+Audio is streamed to a temp file (never held in memory), checked, streamed to storage, and the temp file is deleted when the response ends, whatever happened (including a client abort mid-upload). At startup, temp uploads older than an hour are swept as a safety net. Images are re-encoded with `sharp`, which drops EXIF and other metadata.
 
 **ffprobe:** set `FFPROBE_PATH` to a maintained binary in production (the Docker image installs Debian's `ffmpeg` package and sets `/usr/bin/ffprobe`). Without it the app falls back to the `ffprobe-static` dev dependency, an ffprobe 4.0.2 build from 2018 that's fine for tests but shouldn't parse untrusted uploads in production.
 
