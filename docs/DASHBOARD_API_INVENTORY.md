@@ -114,8 +114,8 @@ Category JSON: `{ id, name, description, slug, iconUrl, icon{…}|null, color (#
 | C2 | `GET /admin/categories/:id` | none | category | categories edit panel | ✅ | ⬜ | Optional: the list already has every field. |
 | C3 | `POST /admin/categories` | `{ name* (1–20), description? (≤60), color?, sortOrder? }`, strict | category (201) | Add-category modal | ✅ | ✅ | The modal's icon dropzone needs a second call (C5) after create. |
 | C4 | `PATCH /admin/categories/:id` | same fields, at least one | category | edit panel → Save | ✅ | ✅ | Renaming regenerates `slug`. Use the server value; the UI computes its own today. |
-| C5 | `PUT /admin/categories/:id/icon` | multipart `icon` | category | edit panel → Replace | ✅ | ⬜ | |
-| C6 | `DELETE /admin/categories/:id/icon` | none | category | edit panel → Remove | ✅ | ⬜ | |
+| C5 | `PUT /admin/categories/:id/icon` | multipart `icon` (SVG, or square PNG ≥96 px; ≤1 MB, 413 above) | category | edit panel → Upload/Replace; Add modal dropzone (after create) | ✅ | ✅ | Client pre-check in `lib/icon-file.ts`; the server re-checks. |
+| C6 | `DELETE /admin/categories/:id/icon` | none | category | edit panel → Remove | ✅ | ✅ | Shown only when an icon is set. |
 | C7 | `DELETE /admin/categories/:id` | none | none | (only if empty) | ✅ | ⬜ | 409 while any practice uses it. |
 | C8 | `POST /admin/categories/:id/move-and-delete` | `{ targetCategoryId }` | `{ movedCount, target }` | "Move sessions & delete" | ✅ | ⬜ | The UI needs a target-category picker. It has none today (Issue B8). |
 
