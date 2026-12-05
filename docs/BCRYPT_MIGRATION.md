@@ -1,5 +1,7 @@
 # BCRYPT_SALT_ROUNDS migration (20 → 12)
 
+> **Update (2026-12-05): the production migration step is not needed.** The client has no existing users, so the production DB starts fresh with bcrypt at `BCRYPT_SALT_ROUNDS=12`. The rest of this doc is kept as history (BE-8b / BE-8e in [DASHBOARD_INTEGRATION_PROGRESS.md](DASHBOARD_INTEGRATION_PROGRESS.md)).
+
 **Status:** **development done and verified (2026-12-02).** Production is **not started**: it needs the environment identified, its own backup and the owner's approval.
 - Development went first. Production follows with its own backup and the owner's approval.
 - Tracked in [DASHBOARD_INTEGRATION_PROGRESS.md](DASHBOARD_INTEGRATION_PROGRESS.md) (BE-8).
