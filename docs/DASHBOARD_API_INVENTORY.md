@@ -116,8 +116,8 @@ Category JSON: `{ id, name, description, slug, iconUrl, icon{…}|null, color (#
 | C4 | `PATCH /admin/categories/:id` | same fields, at least one | category | edit panel → Save | ✅ | ✅ | Renaming regenerates `slug`. Use the server value; the UI computes its own today. |
 | C5 | `PUT /admin/categories/:id/icon` | multipart `icon` (SVG, or square PNG ≥96 px; ≤1 MB, 413 above) | category | edit panel → Upload/Replace; Add modal dropzone (after create) | ✅ | ✅ | Client pre-check in `lib/icon-file.ts`; the server re-checks. |
 | C6 | `DELETE /admin/categories/:id/icon` | none | category | edit panel → Remove | ✅ | ✅ | Shown only when an icon is set. |
-| C7 | `DELETE /admin/categories/:id` | none | none | (only if empty) | ✅ | ⬜ | 409 while any practice uses it. |
-| C8 | `POST /admin/categories/:id/move-and-delete` | `{ targetCategoryId }` | `{ movedCount, target }` | "Move sessions & delete" | ✅ | ⬜ | The UI needs a target-category picker. It has none today (Issue B8). |
+| C7 | `DELETE /admin/categories/:id` | none | none | edit panel → "Delete category" (shown when 0 live sessions), inline confirm | ✅ | ✅ | 409 while any practice uses it, soft-deleted ones included; the UI then switches to move mode. |
+| C8 | `POST /admin/categories/:id/move-and-delete` | `{ targetCategoryId }` | `{ movedCount, target }` | edit panel → "Move sessions & delete", inline confirm with a target dropdown (B8) | ✅ | ✅ | `movedCount` includes soft-deleted practices. The UI swaps in the returned `target` and selects it. |
 
 UI ↔ API: `iconBg`/`iconColor`/`iconType` → `color` + `iconUrl`; `sessionsCount`/`publishedCount`/`draftsCount` → `sessions.total`/`published`/`draft`; `iconFile`/`iconFileSize` → `icon.fileName`/`icon.sizeBytes`.
 
