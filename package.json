@@ -19,6 +19,8 @@
     "seed:test-practices:clean": "ts-node --transpile-only scripts/seedTestPractices.ts --clean",
     "seed:test-users": "ts-node --transpile-only scripts/seedTestUsers.ts",
     "seed:test-users:clean": "ts-node --transpile-only scripts/seedTestUsers.ts --clean",
+    "seed:test-billing": "ts-node --transpile-only scripts/seedTestBilling.ts",
+    "seed:test-billing:clean": "ts-node --transpile-only scripts/seedTestBilling.ts --clean",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "start:prod": "node ./dist/server.js"
   },
