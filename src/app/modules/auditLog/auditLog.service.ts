@@ -8,6 +8,9 @@ export interface TAuditEntry {
   entityType: AuditEntityType;
   entityId: Id;
   action: AuditAction;
+  // Name snapshot (D4): practice title, category name or user display name.
+  // Never an email.
+  entityName?: string | null;
   // Before/after of what changed, e.g. { status: { from: 'draft', to: 'published' } }
   changes?: Record<string, unknown>;
 }

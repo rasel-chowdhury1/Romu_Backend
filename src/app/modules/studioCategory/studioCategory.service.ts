@@ -124,7 +124,7 @@ const create = async (adminId: string, input: Required<Pick<CategoryInput, 'name
       );
       await auditLogService.record(
         adminId,
-        { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.CREATED, changes: { after: { name: c.name, slug: c.slug, description: c.description } } },
+        { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.CREATED, entityName: c.name, changes: { after: { name: c.name, slug: c.slug, description: c.description } } },
         session,
       );
       return c._id;
@@ -154,7 +154,7 @@ const update = async (adminId: string, id: string, input: CategoryInput) => {
       const changes = diff(before, after, AUDITED);
       if (Object.keys(changes).length) {
         const action = Object.keys(changes).every((k) => k === 'description') ? AUDIT_ACTION.DESCRIPTION_EDITED : AUDIT_ACTION.EDITED;
-        await auditLogService.record(adminId, { entityType: 'category', entityId: c._id, action, changes }, session);
+        await auditLogService.record(adminId, { entityType: 'category', entityId: c._id, action, entityName: c.name, changes }, session);
       }
     }),
   );
@@ -187,7 +187,7 @@ const setIcon = async (adminId: string, id: string, file: { buffer: Buffer; orig
       await c.save({ session });
       await auditLogService.record(
         adminId,
-        { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.ICON_REPLACED, changes: { iconUrl: { from: old || null, to: key || null } } },
+        { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.ICON_REPLACED, entityName: c.name, changes: { iconUrl: { from: old || null, to: key || null } } },
         session,
       );
     });
@@ -217,7 +217,7 @@ const remove = async (adminId: string, id: string) => {
     await Category.deleteOne({ _id: c._id }, { session });
     await auditLogService.record(
       adminId,
-      { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.DELETED, changes: { before: { name: c.name, slug: c.slug } } },
+      { entityType: 'category', entityId: c._id, action: AUDIT_ACTION.DELETED, entityName: c.name, changes: { before: { name: c.name, slug: c.slug } } },
       session,
     );
   });
@@ -238,7 +238,7 @@ const moveAndDelete = async (adminId: string, id: string, targetId: string) => {
     if (!source) throw notFound();
     if (!target) throw badRequest('Target category not found');
 
-    const practices = await Practice.find({ 'meditation.categoryId': source._id }).select('_id').session(session).lean();
+    const practices = await Practice.find({ 'meditation.categoryId': source._id }).select('_id title').session(session).lean();
     const ids = practices.map((p) => p._id);
     if (ids.length) {
       await Practice.updateMany(
@@ -252,16 +252,18 @@ const moveAndDelete = async (adminId: string, id: string, targetId: string) => {
     await Category.deleteOne({ _id: source._id }, { session });
 
     const entries: TAuditEntry[] = [
-      ...ids.map((pid) => ({
+      ...practices.map((p) => ({
         entityType: 'practice' as const,
-        entityId: pid,
+        entityId: p._id,
         action: AUDIT_ACTION.MOVED_CATEGORY,
+        entityName: p.title,
         changes: { categoryId: { from: source._id.toString(), to: target._id.toString() }, toCategoryName: target.name },
       })),
       {
         entityType: 'category',
         entityId: source._id,
         action: AUDIT_ACTION.DELETED,
+        entityName: source.name,
         changes: { before: { name: source.name, slug: source.slug }, movedSessionsTo: target._id.toString(), movedCount: ids.length },
       },
     ];

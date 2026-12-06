@@ -55,7 +55,8 @@ describe('admin users (/admin/users)', () => {
       ['user_unblocked', 'user', String(user!._id), String(admin._id)],
     ]);
     // D4: display-name snapshot, never the email
-    expect(logs[0].changes).toEqual({ status: { from: 'active', to: 'blocked' }, name: 'Natasha' });
+    expect(logs[0].changes).toEqual({ status: { from: 'active', to: 'blocked' } });
+    expect(logs.map((l) => l.entityName)).toEqual(['Natasha', 'Natasha']);
     expect(JSON.stringify(logs)).not.toContain('natasha@example.com');
   });
 

@@ -136,7 +136,7 @@ describe('delete', () => {
     const cat = await createCategory('Empty');
     await call('delete', `/categories/${cat.id}`).expect(200);
     expect(await Category.exists({ _id: cat.id })).toBeNull();
-    expect((await AuditLog.find({ entityId: cat.id }).lean()).map((l) => l.action)).toEqual(['created', 'deleted']);
+    expect((await AuditLog.find({ entityId: cat.id }).sort({ createdAt: 1, _id: 1 }).lean()).map((l) => l.action)).toEqual(['created', 'deleted']);
     await call('delete', `/categories/${cat.id}`).expect(404);
   });
 });
@@ -162,6 +162,10 @@ describe('POST /admin/categories/:id/move-and-delete', () => {
     expect(moved[0].changes).toMatchObject({ categoryId: { from: sleep.id, to: calm.id }, toCategoryName: 'Calm down' });
     const deleted = await AuditLog.findOne({ entityId: sleep.id, action: 'deleted' }).lean();
     expect(deleted!.changes).toMatchObject({ movedSessionsTo: calm.id, movedCount: 3 });
+    // D4 snapshots: the category's name, each moved practice's title
+    expect(deleted!.entityName).toBe('For sleep');
+    const titles = new Map([a, b, gone].map((p) => [p.id, p.title]));
+    expect(moved.every((l) => l.entityName === titles.get(String(l.entityId)))).toBe(true);
   });
 
   it('needs a different, existing target and changes nothing otherwise', async () => {

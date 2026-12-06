@@ -411,10 +411,11 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | entityType | enum `practice, category, user` | ✓ | |
 | entityId | ObjectId | ✓ | **no `ref`**: logs outlive the entity |
 | action | String | ✓ | values from an `AUDIT_ACTION` constant: `created, published, unpublished, audio_uploaded, cover_replaced, description_edited, moved_category, featured, deleted, user_blocked, user_deleted`, plus `edited` (other fields), `unfeatured`, `recommended`, `unrecommended`, `icon_replaced`, `user_unblocked` |
-| changes | Mixed | | before/after of changed fields. **Name snapshot (decision D4, from 2026-12-06):** user entries carry `changes.name` (the display name at the time, or null; **never the email**), so the log still reads after a hard delete. Category entries get `changes.name` with M2. |
+| entityName | String | | **Name snapshot (decision D4, with M2):** the practice title, category name or user display name once the change is applied (null for a user without a name; **never an email**), so the log still reads after a hard delete. Every new entry sets it. Not in `changes`, where a rename's `name`/`title` before/after would collide. Older entries have none: readers fall back to the step-1 user `changes.name` string, `changes.before/after.name`, `changes.after.title`. |
+| changes | Mixed | | before/after of changed fields. `moved_category` also carries `toCategoryName`; a category `deleted` from move-and-delete carries `movedSessionsTo` and `movedCount`. |
 | createdAt | timestamp (no updatedAt) | | |
 
-**Indexes:** `{ entityType: 1, createdAt: -1 }` for Overview "Recently updated" (SPEC §8).
+**Indexes:** `{ entityType: 1, createdAt: -1 }` for Overview "Recently updated" (SPEC §8); `{ entityId: 1, createdAt: -1 }` for the newest entry per entity (`GET /admin/audit-logs?latest=true`).
 **On delete:** never deleted.
 
 ---

@@ -807,7 +807,7 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 - **Store subscription:** **not cancelled** (only the user can, in the App Store / Google Play). Deleting is allowed anyway (decision D5). The response's `subscription` is the live production subscription read just before the delete (same shape as `GET /admin/users/:id`), or `null`. If `autoRenew` is true, the store keeps charging; the Studio warns about this before it confirms.
 - **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "subscription": null } }`.
 
-## B5. Overview ✅ (users block)
+## B5. Overview ✅ (users block, audit log)
 
 ### `GET /admin/overview` (M1)
 
@@ -832,6 +832,60 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 - `changePct`: `(newLast30Days − newPrevious30Days) / newPrevious30Days × 100`, rounded to 1 decimal; **`null` when `newPrevious30Days` is 0**.
 - `daily`: one entry per UTC day of the last window, oldest first; `total` is the running count at the end of that day (for the sparkline), so the last entry's `total` equals `users.total`.
 - Trial / subscribed counts (M3) and earnings (M5) will be added as their own blocks.
+
+### `GET /admin/audit-logs` (M2)
+
+`adminAuth()`. Read only, not audited. Every admin write is logged (practices, categories, users); this reads it back with names and a ready-made activity text. The Overview "Recently updated" table asks for the newest entry of each listed practice.
+
+**Query (strict: any other parameter, repeated parameter or operator object is a 400):**
+
+| Param | Values | Notes |
+|---|---|---|
+| `entityType` | `practice` \| `category` \| `user` | optional filter |
+| `entityId` | comma-separated ObjectIds, 1–20 | optional filter; duplicates ignored |
+| `latest` | `true` \| `false` | `true` = only the newest entry of each entity; **needs `entityId`** |
+| `page` | 1–10 000 | default 1 |
+| `limit` | 1–50 | default 20 |
+
+Example: `GET /admin/audit-logs?entityType=practice&entityId=<id1>,<id2>&latest=true&limit=6`
+
+```json
+{
+  "meta": { "page": 1, "limit": 6, "total": 2, "totalPage": 1 },
+  "data": [
+    {
+      "id": "6b0c…",
+      "action": "cover_replaced",
+      "createdAt": "2026-12-06T10:04:00.000Z",
+      "actor": { "id": "6a11…", "name": "Rasel Chowdhury" },
+      "entity": { "type": "practice", "id": "6b01…", "name": "Evening Calm", "deleted": false, "practiceType": "meditation" },
+      "text": "Rasel updated the cover"
+    }
+  ]
+}
+```
+
+- **Order:** newest first (`createdAt`, then `_id`). With `latest=true`, `total` counts entities, not entries.
+- **Allow-list:** the stored `changes` (before/after values, media keys) is never returned. **No user email ever appears** (D4): users are named by display name only.
+- **`actor`:** `adminId` null → `{ "id": null, "name": "System" }` (system writes, or the admin was deleted: SET NULL); an id with no admin → `"Deleted admin"`. `text` uses the admin's first name.
+- **`entity.name`:** the live name (practice title, soft-deleted practices included; category name; user display name), else the entry's `entityName` snapshot, else older entries' names (`changes.name` string, `changes.before.name`, `changes.after.name/title`, a rename's `to`), else `"Deleted practice"` / `"Deleted category"` / `"Deleted user"`. A live user without a name → `"Unnamed user"`.
+- **`entity.deleted`:** the document is gone, or the practice is soft-deleted. `practiceType` (`meditation` \| `breathing`) only for live or soft-deleted practices, else `null`.
+- **`text`** = `{actor first name} {phrase}`:
+
+| `action` | phrase |
+|---|---|
+| `created` / `published` / `unpublished` | created / published / unpublished |
+| `audio_uploaded` | uploaded the audio · replaced the audio (there was one before) |
+| `cover_replaced` | added the cover · updated the cover |
+| `icon_replaced` | added the icon · updated the icon · removed the icon (category Remove) |
+| `description_edited` | edited the description |
+| `edited` | renamed it (only title / name + slug) · edited the details |
+| `moved_category` | moved it to {category name} · changed the category (older entries) |
+| `featured` / `unfeatured` | featured it / removed it from Featured |
+| `recommended` / `unrecommended` | added it to Recommended / removed it from Recommended |
+| `deleted` | deleted it · deleted it and moved N sessions (category move-and-delete) |
+| `user_blocked` / `user_unblocked` / `user_deleted` | blocked / unblocked / deleted the account |
+| anything else | made a change |
 
 ## B4. Content and settings ✅
 

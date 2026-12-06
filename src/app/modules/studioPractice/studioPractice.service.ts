@@ -82,8 +82,12 @@ const toggle = (
     ? []
     : [{ entityType: 'practice', entityId, action: isOn(after) ? on : off, changes: { [field]: { from: before, to: after } } }];
 
-// One entry per kind of change, each with its own before/after.
-const auditEntries = (id: Id, before: Snapshot, after: Snapshot): TAuditEntry[] => {
+// One entry per kind of change, each with its own before/after, named after
+// the practice's title once the change is applied (D4 snapshot).
+const auditEntries = (id: Id, before: Snapshot, after: Snapshot): TAuditEntry[] =>
+  changeEntries(id, before, after).map((e) => ({ ...e, entityName: after.title }));
+
+const changeEntries = (id: Id, before: Snapshot, after: Snapshot): TAuditEntry[] => {
   const entries: TAuditEntry[] = [];
   const b = before as unknown as Record<string, unknown>;
   const a = after as unknown as Record<string, unknown>;
@@ -122,6 +126,7 @@ const takeFeatured = async (p: PracticeDocument, adminId: Id, session: ClientSes
         entityType: 'practice',
         entityId: current._id,
         action: AUDIT_ACTION.UNFEATURED,
+        entityName: current.title,
         changes: { isFeatured: { from: true, to: false }, replacedBy: p._id.toString() },
       },
     ] as TAuditEntry[],
@@ -134,10 +139,11 @@ const markPublished = (p: PracticeDocument) => {
   if (!p.publishedAt) p.publishedAt = new Date();
 };
 
+// Returns the category's name (for the moved_category audit entry).
 const ensureCategory = async (categoryId: string, session: ClientSession) => {
-  if (!(await Category.exists({ _id: categoryId }).session(session))) {
-    throw badRequest('Category not found');
-  }
+  const category = await Category.findById(categoryId).select('name').session(session).lean();
+  if (!category) throw badRequest('Category not found');
+  return category.name;
 };
 
 // ---- reads -------------------------------------------------------------------
@@ -253,7 +259,7 @@ const create = async (adminId: string, input: CreateInput) => {
 
     const after = snapshot(p);
     const entries: TAuditEntry[] = [
-      { entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.CREATED, changes: { after } },
+      { entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.CREATED, entityName: p.title, changes: { after } },
       ...auditEntries(p._id, { ...after, status: PRACTICE_STATUS.DRAFT, isFeatured: false, isRecommended: false }, after).filter(
         (e) => e.action !== AUDIT_ACTION.EDITED && e.action !== AUDIT_ACTION.DESCRIPTION_EDITED && e.action !== AUDIT_ACTION.MOVED_CATEGORY,
       ),
@@ -292,6 +298,7 @@ const update = async (adminId: string, id: string, input: UpdateInput) => {
     }
 
     const before = snapshot(p);
+    let toCategoryName: string | undefined;
 
     if (input.title !== undefined) p.title = input.title;
     if (input.description !== undefined) p.description = input.description;
@@ -299,7 +306,7 @@ const update = async (adminId: string, id: string, input: UpdateInput) => {
 
     if (isMeditation && p.meditation) {
       if (input.categoryId !== undefined && input.categoryId !== before.categoryId) {
-        await ensureCategory(input.categoryId, session);
+        toCategoryName = await ensureCategory(input.categoryId, session);
         p.meditation.categoryId = new Types.ObjectId(input.categoryId);
       }
       if (input.narratorName !== undefined) p.meditation.narratorName = input.narratorName;
@@ -329,7 +336,11 @@ const update = async (adminId: string, id: string, input: UpdateInput) => {
     p.updatedBy = new Types.ObjectId(adminId);
     await p.save({ session });
 
-    await auditLogService.record(adminId, [...swap.entries, ...auditEntries(p._id, before, snapshot(p))], session);
+    const entries = auditEntries(p._id, before, snapshot(p)).map((e) =>
+      // Same as C8's entries: the target's name, so the log reads "moved it to …".
+      e.action === AUDIT_ACTION.MOVED_CATEGORY && toCategoryName ? { ...e, changes: { ...e.changes, toCategoryName } } : e,
+    );
+    await auditLogService.record(adminId, [...swap.entries, ...entries], session);
     return { replaced: swap.replaced };
   });
 
@@ -350,7 +361,7 @@ const softDelete = (p: PracticeDocument, adminId: Id): TAuditEntry => {
   p.isFeatured = false;
   p.isRecommended = false;
   p.updatedBy = new Types.ObjectId(String(adminId));
-  return { entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.DELETED, changes };
+  return { entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.DELETED, entityName: p.title, changes };
 };
 
 const remove = async (adminId: string, id: string) => {
@@ -391,14 +402,14 @@ const bulk = async (adminId: string, action: BulkAction, ids: string[]) => {
           continue;
         }
         markPublished(p);
-        entries.push({ entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.PUBLISHED, changes: { status: { from: PRACTICE_STATUS.DRAFT, to: PRACTICE_STATUS.PUBLISHED } } });
+        entries.push({ entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.PUBLISHED, entityName: p.title, changes: { status: { from: PRACTICE_STATUS.DRAFT, to: PRACTICE_STATUS.PUBLISHED } } });
       } else if (action === 'unpublish') {
         if (p.status === PRACTICE_STATUS.DRAFT) {
           skipped.push({ id, reason: SKIP_REASONS.ALREADY_DRAFT });
           continue;
         }
         p.status = PRACTICE_STATUS.DRAFT;
-        entries.push({ entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.UNPUBLISHED, changes: { status: { from: PRACTICE_STATUS.PUBLISHED, to: PRACTICE_STATUS.DRAFT } } });
+        entries.push({ entityType: 'practice', entityId: p._id, action: AUDIT_ACTION.UNPUBLISHED, entityName: p.title, changes: { status: { from: PRACTICE_STATUS.PUBLISHED, to: PRACTICE_STATUS.DRAFT } } });
       } else {
         entries.push(softDelete(p, adminId));
       }
@@ -441,7 +452,7 @@ const replaceFile = async (
       old = applied.old;
       p.updatedBy = new Types.ObjectId(adminId);
       await p.save({ session });
-      await auditLogService.record(adminId, applied.entry, session);
+      await auditLogService.record(adminId, { ...applied.entry, entityName: p.title }, session);
     });
   } catch (err) {
     await deleteMedia(key);

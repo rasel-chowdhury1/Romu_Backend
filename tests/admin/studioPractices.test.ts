@@ -154,12 +154,14 @@ describe('create and edit', () => {
     const logs = await AuditLog.find({ entityId: id }).sort({ createdAt: 1, _id: 1 }).lean();
     expect(logs.map((l) => l.action)).toEqual(['created', 'description_edited', 'moved_category', 'edited']);
     expect(logs[1].changes).toEqual({ description: { from: 'Old text', to: 'New text' } });
-    expect(logs[2].changes).toEqual({ categoryId: { from: sleep, to: calm } });
+    expect(logs[2].changes).toEqual({ categoryId: { from: sleep, to: calm }, toCategoryName: 'Calm down' });
     expect(logs[3].changes).toEqual({
       title: { from: 'Letting go of the day', to: 'Renamed' },
       narratorName: { from: 'Elena Rostova', to: 'Jonas Petrauskas' },
     });
     expect(logs.every((l) => String(l.adminId) === adminId)).toBe(true);
+    // D4 snapshot: the title once each change was applied
+    expect(logs.map((l) => l.entityName)).toEqual(['Letting go of the day', 'Letting go of the day', 'Letting go of the day', 'Renamed']);
   });
 });
 

@@ -211,8 +211,9 @@ const updateUserStatus = async (
         entityType: 'user',
         entityId: user._id,
         action: status === USER_STATUS.BLOCKED ? AUDIT_ACTION.USER_BLOCKED : AUDIT_ACTION.USER_UNBLOCKED,
-        // name: display-name snapshot (D4), never the email
-        changes: { status: { from: before, to: status }, name: user.name ?? null },
+        // display-name snapshot (D4), never the email
+        entityName: user.name ?? null,
+        changes: { status: { from: before, to: status } },
       },
       session,
     )
@@ -266,14 +267,14 @@ const deleteAccount = async (
     await Subscription.updateMany(byUser, { userId: null }, opts)
     await Payment.updateMany(byUser, { userId: null }, opts)
     if (adminId) {
-      // name: display-name snapshot (D4), never the email
+      // display-name snapshot (D4), never the email
       await auditLogService.record(
         adminId,
         {
           entityType: 'user',
           entityId: user._id,
           action: AUDIT_ACTION.USER_DELETED,
-          changes: { name: user.name ?? null },
+          entityName: user.name ?? null,
         },
         session,
       )

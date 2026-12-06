@@ -10,6 +10,9 @@ const auditLogSchema = new Schema<TAuditLog>(
     // No ref: logs outlive the entity they describe.
     entityId: { type: Schema.Types.ObjectId, required: true },
     action: { type: String, required: true, trim: true },
+    // Name snapshot (D4), so the log still reads once the entity is gone.
+    // Never a user's email.
+    entityName: { type: String, default: null },
     // Before/after of the changed fields
     changes: { type: Schema.Types.Mixed },
   },
@@ -18,5 +21,7 @@ const auditLogSchema = new Schema<TAuditLog>(
 
 // Overview "Recently updated"
 auditLogSchema.index({ entityType: 1, createdAt: -1 });
+// Latest entry per entity (M2 `latest=true`)
+auditLogSchema.index({ entityId: 1, createdAt: -1 });
 
 export const AuditLog = model<TAuditLog>('AuditLog', auditLogSchema);

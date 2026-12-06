@@ -131,7 +131,7 @@ describe('DELETE /admin/users/:id (M7)', () => {
       entityType: 'user',
       entityId: user._id,
       adminId: admin._id,
-      changes: { name: 'Natasha' },
+      entityName: 'Natasha',
     });
     expect(JSON.stringify(logs)).not.toContain('natasha@example.com');
 
