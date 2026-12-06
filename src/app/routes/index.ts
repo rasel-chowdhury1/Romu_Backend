@@ -18,6 +18,7 @@ import { adminUsersRoutes } from "../modules/adminUsers/adminUsers.route";
 import { adminLegalRoutes } from "../modules/setting/setting.admin.route";
 import { studioPracticeRoutes } from "../modules/studioPractice/studioPractice.route";
 import { studioCategoryRoutes } from "../modules/studioCategory/studioCategory.route";
+import { adminOverviewRoutes } from "../modules/adminOverview/adminOverview.route";
 
 const router = Router();
 
@@ -105,6 +106,10 @@ const moduleRoutes = [
   {
     path: "/admin/categories",
     route: studioCategoryRoutes
+  },
+  {
+    path: "/admin/overview",
+    route: adminOverviewRoutes
   },
 
 ];

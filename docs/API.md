@@ -672,7 +672,8 @@ What the dashboard needs versus what exists today:
 | Feature (design page) | Status | Endpoint |
 |---|---|---|
 | Subscription plans (Settings → Subscription plans) | ✅ | `GET /admin/settings/plans` |
-| Subscription overview and statistics (Overview "Users last 30 days · 312 on free trial · 972 subscribed", Users page tabs) | ⏳ pending | none |
+| Overview users total + 30-day trend (Overview Users card) | ✅ | `GET /admin/overview` (B5) |
+| Subscription overview and statistics (Overview "312 on free trial · 972 subscribed", Users page tabs) | ⏳ pending (M3) | none |
 | Subscription listing with filters (Users page: plan, status, joined) | ⏳ pending | none |
 | Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ⏳ pending | none |
 | Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
@@ -805,6 +806,32 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 - **Effect:** the same hard-delete cascade as `DELETE /users/me` (`userService.deleteAccount`, one transaction): favourites, practice sessions, verification codes, devices and auth sessions are deleted, so the user is signed out at once. Subscriptions and payments are kept with `userId: null`, and the avatar file is removed after the commit. Audited in the same transaction as `user_deleted` with `changes: { name }` (no email). Can't be undone.
 - **Store subscription:** **not cancelled** (only the user can, in the App Store / Google Play). Deleting is allowed anyway (decision D5). The response's `subscription` is the live production subscription read just before the delete (same shape as `GET /admin/users/:id`), or `null`. If `autoRenew` is true, the store keeps charging; the Studio warns about this before it confirms.
 - **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "subscription": null } }`.
+
+## B5. Overview ✅ (users block)
+
+### `GET /admin/overview` (M1)
+
+`adminAuth()`. No query parameters (any parameter is a 400). Read only, not audited.
+
+```json
+{
+  "users": {
+    "total": 24,
+    "newLast30Days": 9,
+    "newPrevious30Days": 10,
+    "changePct": -10,
+    "daily": [{ "date": "2026-11-07", "newUsers": 1, "total": 16 }, "… 30 entries, the last is today"]
+  },
+  "generatedAt": "2026-12-06T15:30:00.000Z"
+}
+```
+
+- **Counted users:** `emailVerifiedAt` set, any status (blocked accounts count). The joined date is `createdAt`. Unverified signups are never counted (they are deleted after 48 h).
+- **Windows (whole UTC days):** last 30 days = from 00:00Z of today − 29 days up to now (today included); previous 30 days = the 30 UTC days before that.
+- `total`: all counted users now. `newLast30Days` / `newPrevious30Days`: counted users who joined in each window.
+- `changePct`: `(newLast30Days − newPrevious30Days) / newPrevious30Days × 100`, rounded to 1 decimal; **`null` when `newPrevious30Days` is 0**.
+- `daily`: one entry per UTC day of the last window, oldest first; `total` is the running count at the end of that day (for the sparkline), so the last entry's `total` equals `users.total`.
+- Trial / subscribed counts (M3) and earnings (M5) will be added as their own blocks.
 
 ## B4. Content and settings ✅
 
@@ -948,7 +975,7 @@ Store webhooks are exempt. Over the limit: 429.
 
 | Client | Missing | Notes |
 |---|---|---|
-| Admin Dashboard | Subscription overview / statistics | counts by status (trial, subscribed), users last 30 days; production only |
+| Admin Dashboard | Subscription overview / statistics | counts by status (trial, subscribed); production only. (Users last 30 days: done, `GET /admin/overview`) |
 | Admin Dashboard | Subscription list + detail per user | filters plan / status / store / joined; user modal (trial ends, renews / ends, store, first charge, device) |
 | Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
 | Admin Dashboard | Earnings summary | wrap the existing `paymentService.earningsSummary` (production only) in a route |

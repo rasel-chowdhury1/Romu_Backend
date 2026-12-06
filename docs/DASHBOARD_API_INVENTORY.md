@@ -133,7 +133,7 @@ UI ↔ API: `iconBg`/`iconColor`/`iconType` → `color` + `iconUrl`; `sessionsCo
 
 | # | Need | Page | Notes |
 |---|---|---|---|
-| M1 | Overview stats: users total and trend, trial vs subscribed, earnings this month and trend, library counts | `/dashboard/overview` | Library counts can come from P1 `counts` + C1; drafts = `meditations + breathing − published`. |
+| M1 | Overview stats: users total and trend, trial vs subscribed, earnings this month and trend, library counts | `/dashboard/overview` | **Users block ✅ 2026-12-06:** `GET /admin/overview` → `users { total, newLast30Days, newPrevious30Days, changePct, daily[30] }` (D1; API.md B5). Trial/subscribed comes with M3, earnings with M5. Library counts come from P1 `counts` + C1; drafts = `meditations + breathing − published`. |
 | M2 | Recently updated, with action notes (audit log read) | Overview table | Entries are already written to `audit_logs`. |
 | M3 | Subscription list/filter/detail, counts per status | Users | See 2.3. |
 | M4 | Payments list (search, store, type, month, pagination) | `/dashboard/earnings` | `payments` collection is ready. |
