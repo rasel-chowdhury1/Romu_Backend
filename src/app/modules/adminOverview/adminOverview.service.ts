@@ -1,16 +1,17 @@
 import { User } from '../user/user.model';
+import { countUsersByStatus } from '../adminUsers/adminUsers.subscription';
 
 // M1 (users block, D1): verified users only (any status; blocked accounts
 // count), joined date = createdAt. Two rolling 30-day windows of whole UTC
 // days: "last" = the 30 days ending today (today included, up to now),
-// "previous" = the 30 days before that. Trial/subscribed (M3) and earnings
-// (M5) get their own blocks later.
+// "previous" = the 30 days before that. `subscriptions` (M3) uses the Users
+// page status rule over the same verified users. Earnings (M5) come later.
 export const OVERVIEW_WINDOW_DAYS = 30;
 
 const DAY_MS = 86_400_000;
 const VERIFIED = { emailVerifiedAt: { $ne: null } };
 
-const utcDayStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+export const utcDayStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 // Percentage change rounded to 1 decimal; null when there's nothing to compare with.
@@ -23,7 +24,7 @@ const usersBlock = async (now: Date) => {
   const windowStart = new Date(utcDayStart(now).getTime() - (OVERVIEW_WINDOW_DAYS - 1) * DAY_MS);
   const previousStart = new Date(windowStart.getTime() - OVERVIEW_WINDOW_DAYS * DAY_MS);
 
-  const [total, before, perDay] = await Promise.all([
+  const [total, before, perDay, statuses] = await Promise.all([
     User.countDocuments({ ...VERIFIED, createdAt: { $lte: now } }),
     User.countDocuments({ ...VERIFIED, createdAt: { $lt: windowStart } }),
     User.aggregate<{ _id: string; count: number }>([
@@ -35,6 +36,8 @@ const usersBlock = async (now: Date) => {
         },
       },
     ]),
+    // M3 footer: the Users page rule (blocked users count as blocked, D2 production only).
+    countUsersByStatus(VERIFIED, now),
   ]);
 
   const counts = new Map(perDay.map((d) => [d._id, d.count]));
@@ -57,6 +60,7 @@ const usersBlock = async (now: Date) => {
     newPrevious30Days,
     changePct: changePercent(newLast30Days, newPrevious30Days),
     daily,
+    subscriptions: { onTrial: statuses.on_trial, subscribed: statuses.subscribed, cancels: statuses.cancels },
   };
 };
 

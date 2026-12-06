@@ -112,6 +112,9 @@ const clean = async () => {
   console.log(`Done: ${users.length} user(s) deleted.`);
 };
 
+// Exported for tests (tests/admin/adminUsersSubscription.test.ts runs it on the in-memory DB).
+export const seedTestUsers = { seed, clean };
+
 if (require.main === module) {
   (async () => {
     const isClean = process.argv.includes('--clean');

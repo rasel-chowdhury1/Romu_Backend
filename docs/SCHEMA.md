@@ -326,7 +326,7 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | environment | enum `sandbox, production` | ✓ | copied from the subscription; earnings use `production` only |
 | createdAt | timestamp (no updatedAt) | | append-only |
 
-**Indexes:** `{ storeTransactionId: 1 }` unique; `{ occurredAt: 1 }`; `{ store: 1, type: 1 }` (SPEC §8).
+**Indexes:** `{ storeTransactionId: 1 }` unique; `{ occurredAt: 1 }`; `{ store: 1, type: 1 }` (SPEC §8); `{ userId: 1, occurredAt: 1 }` (Studio user detail "First charge", the account-delete detach).
 **On delete:** never deleted (tax records).
 
 ### StoreNotification — `store_notifications`

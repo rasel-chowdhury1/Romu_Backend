@@ -673,9 +673,9 @@ What the dashboard needs versus what exists today:
 |---|---|---|
 | Subscription plans (Settings → Subscription plans) | ✅ | `GET /admin/settings/plans` |
 | Overview users total + 30-day trend (Overview Users card) | ✅ | `GET /admin/overview` (B5) |
-| Subscription overview and statistics (Overview "312 on free trial · 972 subscribed", Users page tabs) | ⏳ pending (M3) | none |
-| Subscription listing with filters (Users page: plan, status, joined) | ⏳ pending | none |
-| Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ⏳ pending | none |
+| Subscription overview and statistics (Overview "312 on free trial · 972 subscribed", Users page tabs) | ✅ (M3) | `GET /admin/users/counts` (B3), `GET /admin/overview` `users.subscriptions` (B5) |
+| Subscription listing with filters (Users page: plan, status, joined) | ✅ (M3) | `GET /admin/users` (B3) |
+| Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ✅ (M3) | `GET /admin/users/:id` (B3) |
 | Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
 | Earnings summary (gross, store fees, net, refunds per month) | ⏳ pending (internal service only) | none |
 | CSV export (Users, Earnings) | ⏳ pending | none |
@@ -705,13 +705,9 @@ What the dashboard needs versus what exists today:
 }
 ```
 
-### Subscription overview, listing and details ⏳ pending
+### Subscription overview, listing and details ✅ (M3)
 
-**No admin endpoint exists.** The data is stored and ready for these endpoints (fields in [SCHEMA.md](SCHEMA.md), section 4):
-- **`subscriptions`:** `userId`, `plan`, `store`, `status`, `autoRenew`, `trialEndsAt`, `currentPeriodEnd`, `startedAt`, `cancelledAt`, `environment`, `productId`, `lastSyncedAt`.
-- **Indexes:** `{ userId, status }`.
-
-`GET /admin/users` (B3) currently returns users **without** their subscription.
+Served by the Users endpoints (B3): each user row carries its **current subscription** and one **Studio status**; `GET /admin/users/counts` gives the status cards. The rule is in B3 under "Current subscription and status".
 
 ### Payment history and earnings summary ⏳ pending
 
@@ -731,24 +727,35 @@ What the dashboard needs versus what exists today:
 
 There are none, by design. Plans can only be changed, cancelled or refunded by the user in their App Store / Google Play account ("Plans can only be changed by the user in their App Store account"). Blocking a user (B3) signs them out, but **billing is unaffected**.
 
-## B3. Users ✅ (basic)
+## B3. Users ✅
+
+### Current subscription and status (M3)
+
+One rule, in `adminUsers.subscription.ts` (aggregation stages shared by the list, the counts, the detail and the Overview). **Production subscriptions only** (decision D2): sandbox purchases never affect a status, a count or a plan; the detail only shows a "Sandbox" flag.
+
+- **Current subscription:** (1) the **live** one that ends last (live = `trial`/`active`/`cancelled`/`grace_period` with `currentPeriodEnd` in the future; the same as the detail's `subscription`); else (2) the one with the latest `currentPeriodEnd` (then `startedAt`, `_id`), so ended subscriptions still show "Expired · Monthly · ended …"; else `null`. A user with a cancelled Apple monthly ending in 6 days and an active Google yearly gets the Google yearly.
+- **`subscriptionStatus`** (exactly one per user, first match wins): `blocked` (`User.status` blocked; the subscription is still shown) → `on_trial` (live `trial`) → `subscribed` (live `active` / `grace_period`) → `cancels` (live `cancelled`: auto-renew off, premium until it ends) → `expired` (everything else: no production subscription, sandbox only, `expired`, `refunded`, or a premium status whose period already ended because a store update was missed).
+- **`plan`:** `trial` while the current subscription is a live trial, else its `plan` (`monthly` / `yearly`, ended ones included), else `null`.
 
 ### `GET /admin/users`
 
 - **Auth:** admin.
 - **Status codes:** 200, 400 (invalid or unknown query parameter), 401.
 
-Query parameters (strict: any other parameter, including `fields`, a filter on another user field, or an operator such as `email[$ne]=`, is a **400**):
+Query parameters (strict: any other parameter, a repeated parameter, `fields`, a filter on another user field, or an operator such as `email[$ne]=`, is a **400**):
 
 | Param | Default | Meaning |
 |---|---|---|
 | `searchTerm` | | case-insensitive literal search in `name` and `email`, ≤ 100 chars |
-| `status` | all | `active` or `blocked` (exact match) |
-| `sort` | `-createdAt` | one of `createdAt`, `lastActiveAt`, `name`, `email`; prefix `-` for descending |
+| `status` | all | account status: `active` or `blocked` (exact match) |
+| `subscriptionStatus` | all | comma list of `subscribed`, `on_trial`, `cancels`, `expired`, `blocked`: 1–5 values, no duplicates (e.g. `expired,cancels`) |
+| `plan` | all | `monthly`, `yearly` or `trial` (the row's `plan`) |
+| `joined` | any time | `30d` (00:00Z of today − 29 days), `90d` (− 89 days) or `year` (1 Jan 00:00Z, UTC); whole UTC days as in the Overview |
+| `sort` | `-createdAt` | one of `createdAt`, `lastActiveAt`, `name`, `email`; prefix `-` for descending; ties broken by `_id` |
 | `page` | 1 | page number, ≥ 1 |
 | `limit` | 10 | page size, **1–100** |
 
-Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below. The password hash, `appAccountToken`, `socialAccounts` and `notificationPreferences` are never returned. `avatarUrl` is a ready-to-use public URL, or `null`.
+`meta.total` counts the filtered users. Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below. The password hash, `appAccountToken`, `socialAccounts`, `notificationPreferences`, store ids (`originalTransactionId`) and `environment` are never returned. `avatarUrl` is a ready-to-use public URL, or `null`.
 
 ```json
 {
@@ -762,7 +769,14 @@ Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below
       "language": "en", "timezone": "Europe/Vilnius", "country": "LT", "onboardingGoal": "sleep",
       "status": "active", "blockedAt": null, "lastActiveAt": "2026-11-29T06:55:14.109Z",
       "createdAt": "2026-11-29T06:55:14.084Z",
-      "stats": { "currentStreak": 0, "bestStreak": 0, "lastPracticeDate": null, "totalSessions": 0, "totalSeconds": 0 }
+      "stats": { "currentStreak": 0, "bestStreak": 0, "lastPracticeDate": null, "totalSessions": 0, "totalSeconds": 0 },
+      "subscriptionStatus": "on_trial",
+      "plan": "trial",
+      "currentSubscription": {
+        "plan": "monthly", "store": "apple", "status": "trial", "isLive": true, "autoRenew": true,
+        "renewsAt": "2026-12-11T08:00:00.000Z", "endsAt": null, "trialEndsAt": "2026-12-11T08:00:00.000Z",
+        "trial": { "day": 3, "days": 7, "endsAt": "2026-12-11T08:00:00.000Z" }
+      }
     }
   ]
 }
@@ -770,7 +784,20 @@ Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below
 
 `country`, `onboardingGoal`, `emailVerifiedAt`, `blockedAt`, `lastActiveAt` and `avatarUrl` are `null` when not set. `stats.currentStreak` is the effective streak (0 once a day was missed in the user's timezone), as in the app.
 
-Plans, subscription status, renewal dates, counts and CSV export for the list are **pending** (M3, M6).
+`currentSubscription` is `null` when the user has no production subscription. `renewsAt` is set while it is live and auto-renews; otherwise `endsAt` is ("Cancels 4 Jan", "Ended 2 Sep"). `trial` ("Day 3 of 7", counted in the user's timezone as in the app) is set only for a live trial. `status` is the raw store status (`trial`, `active`, `cancelled`, `grace_period`, `expired`, `refunded`).
+
+**Performance:** without `subscriptionStatus` / `plan` the subscription lookup runs only for the page's rows. With one of them, and for `/counts` and the Overview, it runs once per matching user (an index hit on `subscriptions { userId, status }`), so the cost grows with the number of users. That's fine up to tens of thousands of users; past ~50k, count from the subscriptions side or cache the counts.
+
+CSV export is **pending** (M6).
+
+### `GET /admin/users/counts` (M3)
+
+- **Auth:** admin. No query parameters (any parameter is a 400). Read only.
+- **Response:** users per `subscriptionStatus` over **all users** (the same set as the list and its unfiltered `meta.total`); list filters don't apply. Every key is always present and `total` is their sum.
+
+```json
+{ "data": { "total": 24, "subscribed": 8, "on_trial": 2, "cancels": 1, "expired": 10, "blocked": 3 } }
+```
 
 ### `PATCH /admin/users/:id/status`
 
@@ -784,17 +811,34 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 
 - **Auth:** admin.
 - **Status codes:** 200, 400 (bad id), 401, 404.
-- **Response:** the same allow-listed row as the list, plus `subscription`: the user's **live production** subscription (status trial/active/cancelled/grace_period with `currentPeriodEnd` in the future; the latest-ending one), or `null`. Sandbox subscriptions are never returned here (decision D2). `renewsAt` is set only while `autoRenew` is on. M3 will add the subscription history, first payment, favourites count and last device.
+- **Response:** the same allow-listed row as the list (`subscriptionStatus`, `plan`, `currentSubscription` included), plus:
+  - `currentSubscription` also carries `productId`, `startedAt`, `cancelledAt` and `manageUrl`.
+  - `subscription`: the user's **live production** subscription (status trial/active/cancelled/grace_period with `currentPeriodEnd` in the future; the latest-ending one), or `null`. The delete warning (D5) uses it. Sandbox subscriptions are never returned here (decision D2). `renewsAt` is set only while `autoRenew` is on. When it is set, it is the same subscription as `currentSubscription`.
+  - `firstPayment`: the earliest **production** charge (`new` / `renewal`, refunds excluded), across all of the user's subscriptions, or `null`.
+  - `favouritesCount`.
+  - `lastDevice`: the device seen most recently (`platform`, `model`, `osVersion`, `appVersion`, `lastSeenAt`), or `null`. The push token is never returned.
+  - `hasSandboxSubscription`: the user has any sandbox subscription (the D2 "Sandbox" badge).
 
 ```json
 {
   "data": {
     "id": "6b0bcc527a69c88560356107", "name": "Jonas", "email": "jonas@example.com", "…": "row fields",
+    "subscriptionStatus": "subscribed", "plan": "yearly",
+    "currentSubscription": {
+      "plan": "yearly", "store": "apple", "status": "active", "isLive": true, "autoRenew": true,
+      "renewsAt": "2027-01-05T08:00:00.000Z", "endsAt": null, "trialEndsAt": null, "trial": null,
+      "productId": "romu_yearly", "startedAt": "2026-01-05T08:00:00.000Z", "cancelledAt": null,
+      "manageUrl": "https://apps.apple.com/account/subscriptions"
+    },
     "subscription": {
       "store": "apple", "plan": "yearly", "status": "active", "autoRenew": true,
       "renewsAt": "2027-01-05T08:00:00.000Z", "currentPeriodEnd": "2027-01-05T08:00:00.000Z",
       "trialEndsAt": null, "manageUrl": "https://apps.apple.com/account/subscriptions"
-    }
+    },
+    "firstPayment": { "occurredAt": "2026-01-12T08:00:00.000Z", "grossCents": 5999, "currency": "EUR", "store": "apple", "plan": "yearly" },
+    "favouritesCount": 4,
+    "lastDevice": { "platform": "ios", "model": "iPhone 16", "osVersion": "19.1", "appVersion": "1.2.0", "lastSeenAt": "2026-12-05T18:00:00.000Z" },
+    "hasSandboxSubscription": false
   }
 }
 ```
@@ -807,7 +851,7 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 - **Store subscription:** **not cancelled** (only the user can, in the App Store / Google Play). Deleting is allowed anyway (decision D5). The response's `subscription` is the live production subscription read just before the delete (same shape as `GET /admin/users/:id`), or `null`. If `autoRenew` is true, the store keeps charging; the Studio warns about this before it confirms.
 - **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "subscription": null } }`.
 
-## B5. Overview ✅ (users block, audit log)
+## B5. Overview ✅ (users block with trial/subscribed, audit log)
 
 ### `GET /admin/overview` (M1)
 
@@ -820,7 +864,8 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
     "newLast30Days": 9,
     "newPrevious30Days": 10,
     "changePct": -10,
-    "daily": [{ "date": "2026-11-07", "newUsers": 1, "total": 16 }, "… 30 entries, the last is today"]
+    "daily": [{ "date": "2026-11-07", "newUsers": 1, "total": 16 }, "… 30 entries, the last is today"],
+    "subscriptions": { "onTrial": 2, "subscribed": 8, "cancels": 1 }
   },
   "generatedAt": "2026-12-06T15:30:00.000Z"
 }
@@ -831,7 +876,8 @@ Plans, subscription status, renewal dates, counts and CSV export for the list ar
 - `total`: all counted users now. `newLast30Days` / `newPrevious30Days`: counted users who joined in each window.
 - `changePct`: `(newLast30Days − newPrevious30Days) / newPrevious30Days × 100`, rounded to 1 decimal; **`null` when `newPrevious30Days` is 0**.
 - `daily`: one entry per UTC day of the last window, oldest first; `total` is the running count at the end of that day (for the sparkline), so the last entry's `total` equals `users.total`.
-- Trial / subscribed counts (M3) and earnings (M5) will be added as their own blocks.
+- `subscriptions` (M3, the "N on free trial · N subscribed" footer): the counted users per Users-page status (B3 rule: production only, blocked users count as `blocked` and so are in none of these). It differs from `GET /admin/users/counts` only by unverified users, who can't buy anything.
+- Earnings (M5) will be added as its own block.
 
 ### `GET /admin/audit-logs` (M2)
 
@@ -1029,8 +1075,6 @@ Store webhooks are exempt. Over the limit: 429.
 
 | Client | Missing | Notes |
 |---|---|---|
-| Admin Dashboard | Subscription overview / statistics | counts by status (trial, subscribed); production only. (Users last 30 days: done, `GET /admin/overview`) |
-| Admin Dashboard | Subscription list + detail per user | filters plan / status / store / joined; user modal (trial ends, renews / ends, store, first charge, device) |
 | Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
 | Admin Dashboard | Earnings summary | wrap the existing `paymentService.earningsSummary` (production only) in a route |
 | Admin Dashboard | CSV export (Users, Earnings) | |

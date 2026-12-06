@@ -53,11 +53,11 @@ Status legend:
 
 | # | Method + path | Request | Response `data` | Page | Backend | FE | Issues |
 |---|---|---|---|---|---|---|---|
-| U1 | `GET /admin/users` | query (strict): `searchTerm` (≤100), `status` (`active`\|`blocked`), `sort` (`createdAt`/`lastActiveAt`/`name`/`email`, `-` = desc), `page`, `limit` (1–100) | allow-listed rows `{ id, name, email, emailVerifiedAt, avatarUrl (public URL\|null), language, timezone, country, onboardingGoal, status, blockedAt, lastActiveAt, createdAt, stats }` + `meta` | `/dashboard/users` | ⚠️ | ⬜ | Hardened 2026-12-01 (BE-1–5). Still no subscription data, per-status counts or `joined` filter (B4: shown as "—" / hidden until Phase 4). |
+| U1 | `GET /admin/users` | query (strict): `searchTerm` (≤100), `status` (`active`\|`blocked`), **M3:** `subscriptionStatus` (comma list of `subscribed,on_trial,cancels,expired,blocked`), `plan` (`monthly`\|`yearly`\|`trial`), `joined` (`30d`\|`90d`\|`year`); `sort` (`createdAt`/`lastActiveAt`/`name`/`email`, `-` = desc), `page`, `limit` (1–100) | allow-listed rows `{ id, name, email, emailVerifiedAt, avatarUrl (public URL\|null), language, timezone, country, onboardingGoal, status, blockedAt, lastActiveAt, createdAt, stats, subscriptionStatus, plan, currentSubscription }` + `meta` | `/dashboard/users` | ✅ | ✅ (M3 columns/filters in 5b) | Hardened 2026-12-01 (BE-1–5). Subscription data + filters added 2026-12-06 (M3 backend, step 5a; API.md B3). |
 | U2 | `PATCH /admin/users/:id/status` | `{ status: "active"\|"blocked" }` | `{ id, status, blockedAt }` | Users → detail modal → Block | ✅ | ⬜ | The backend supports unblocking; the **UI has no Unblock button**. |
-| U3 | *(missing)* user detail incl. subscription | none | none | Users detail modal | ⛔ | none | Trial ends, renews, store, first charge, device. |
+| U3 | `GET /admin/users/:id` | none | row + `currentSubscription` (detail fields), `subscription` (live, D5), `firstPayment`, `favouritesCount`, `lastDevice`, `hasSandboxSubscription` | Users detail modal | ✅ 2026-12-06 (M7 + M3) | ⬜ (5b) | |
 | U4 | *(missing)* `DELETE /admin/users/:id` | none | none | Users modal → "Delete account & data" | ⛔ | none | `userService.deleteAccount` exists; it needs an admin route plus an audit entry. |
-| U5 | *(missing)* user counts by subscription status | none | none | Users stat cards, Overview Users card | ⛔ | none | |
+| U5 | `GET /admin/users/counts` | none (strict) | `{ total, subscribed, on_trial, cancels, expired, blocked }` (all users) | Users stat cards; Overview footer uses `GET /admin/overview` `users.subscriptions` | ✅ 2026-12-06 (M3) | ⬜ (5b) | |
 | U6 | *(missing)* CSV export | none | none | Users → Export CSV | ⛔ | none | |
 
 Before 2026-12-01, `GET /admin/users` returned raw `User` documents, including `appAccountToken`, `socialAccounts[]`, `notificationPreferences`, `__v`, and `avatarUrl` as a storage key. It is now an allow-list serializer (see U1).
@@ -135,7 +135,7 @@ UI ↔ API: `iconBg`/`iconColor`/`iconType` → `color` + `iconUrl`; `sessionsCo
 |---|---|---|---|
 | M1 | Overview stats: users total and trend, trial vs subscribed, earnings this month and trend, library counts | `/dashboard/overview` | **Users block ✅ 2026-12-06:** `GET /admin/overview` → `users { total, newLast30Days, newPrevious30Days, changePct, daily[30] }` (D1; API.md B5). Trial/subscribed comes with M3, earnings with M5. Library counts come from P1 `counts` + C1; drafts = `meditations + breathing − published`. |
 | M2 | Recently updated, with action notes (audit log read) | Overview table | ✅ 2026-12-06: `GET /admin/audit-logs` (API.md B5): strict, paginated (limit ≤ 50), `latest=true` per listed entity, names + activity text, never user emails. |
-| M3 | Subscription list/filter/detail, counts per status | Users | See 2.3. |
+| M3 | Subscription list/filter/detail, counts per status | Users | **Backend ✅ 2026-12-06 (step 5a):** see 2.3 U1/U3/U5 and API.md B3; Overview `users.subscriptions` (B5). Dashboard in 5b. |
 | M4 | Payments list (search, store, type, month, pagination) | `/dashboard/earnings` | `payments` collection is ready. |
 | M5 | Earnings summary per month (gross, fees, net, payments split new/renewal, refunds, month-over-month) | Earnings KPI cards; Overview Earnings card | `paymentService.earningsSummary` exists without a route. It does not split new vs renewal and has no month-over-month comparison. |
 | M6 | CSV export (Users, Earnings) | Users, Earnings | |

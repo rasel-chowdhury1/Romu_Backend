@@ -20,6 +20,7 @@ const ROW_KEYS = [
   'blockedAt',
   'country',
   'createdAt',
+  'currentSubscription', // M3
   'email',
   'emailVerifiedAt',
   'id',
@@ -27,8 +28,10 @@ const ROW_KEYS = [
   'lastActiveAt',
   'name',
   'onboardingGoal',
+  'plan', // M3
   'stats',
   'status',
+  'subscriptionStatus', // M3
   'timezone',
 ].sort();
 

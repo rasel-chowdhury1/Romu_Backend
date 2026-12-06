@@ -17,6 +17,18 @@ const listUsers = catchAsync(async (req, res) => {
   });
 });
 
+// M3 status cards: every user per subscriptionStatus, filters ignored.
+const countUsers = catchAsync(async (_req, res) => {
+  const data = await adminUsersService.countUsers();
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'User counts fetched successfully',
+    data,
+  });
+});
+
 // Block signs the user out everywhere; audited.
 const updateStatus = catchAsync(async (req, res) => {
   const user = await userService.updateUserStatus(req.params.id, req.body.status, req.admin.adminId);
@@ -54,6 +66,7 @@ const deleteUser = catchAsync(async (req, res) => {
 
 export const adminUsersController = {
   listUsers,
+  countUsers,
   getUser,
   updateStatus,
   deleteUser,

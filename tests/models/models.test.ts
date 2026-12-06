@@ -75,7 +75,12 @@ describe('indexes (syncIndexes)', () => {
       expect.arrayContaining(['{"originalTransactionId":1}', '{"userId":1,"status":1}']),
     );
     expect(await keysOf('payments')).toEqual(
-      expect.arrayContaining(['{"storeTransactionId":1}', '{"occurredAt":1}', '{"store":1,"type":1}']),
+      expect.arrayContaining([
+        '{"storeTransactionId":1}',
+        '{"occurredAt":1}',
+        '{"store":1,"type":1}',
+        '{"userId":1,"occurredAt":1}',
+      ]),
     );
     expect(await keysOf('users')).toEqual(
       expect.arrayContaining([

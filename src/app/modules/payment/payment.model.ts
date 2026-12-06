@@ -35,5 +35,7 @@ const paymentSchema = new Schema<TPayment>(
 paymentSchema.index({ storeTransactionId: 1 }, { unique: true });
 paymentSchema.index({ occurredAt: 1 });
 paymentSchema.index({ store: 1, type: 1 });
+// Studio user detail "First charge" (M3) and the account-delete detach.
+paymentSchema.index({ userId: 1, occurredAt: 1 });
 
 export const Payment = model<TPayment>('Payment', paymentSchema);

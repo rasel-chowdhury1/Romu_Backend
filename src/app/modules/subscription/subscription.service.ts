@@ -134,4 +134,5 @@ export const subscriptionService = {
   getLatestSummary,
   getLiveProduction,
   manageUrl,
+  trialDay,
 };
