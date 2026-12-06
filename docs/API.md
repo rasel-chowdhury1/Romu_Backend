@@ -676,9 +676,9 @@ What the dashboard needs versus what exists today:
 | Subscription overview and statistics (Overview "312 on free trial · 972 subscribed", Users page tabs) | ✅ (M3) | `GET /admin/users/counts` (B3), `GET /admin/overview` `users.subscriptions` (B5) |
 | Subscription listing with filters (Users page: plan, status, joined) | ✅ (M3) | `GET /admin/users` (B3) |
 | Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ✅ (M3) | `GET /admin/users/:id` (B3) |
-| Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
+| Payment history (Earnings page: payments list, search, store / type / month filters) | ✅ (M4, owner only) | `GET /admin/payments` (below) |
 | Earnings summary (gross, store fees, net, refunds per month) | ✅ (M5, owner only) | `GET /admin/earnings/summary` (below), `GET /admin/overview` `earnings` (B5) |
-| CSV export (Users, Earnings) | 🟨 Users ✅ (M6a), Earnings pending (M6b) | `GET /admin/users/export.csv` (B3) |
+| CSV export (Users, Earnings) | ✅ Users (M6a), Payments (M6b), owner only | `GET /admin/users/export.csv` (B3), `GET /admin/payments/export.csv` (below) |
 | Subscription management actions (change plan, cancel, refund) | ✖ not planned | Apple / Google only, by design |
 
 ### `GET /admin/settings/plans` ✅
@@ -709,9 +709,39 @@ What the dashboard needs versus what exists today:
 
 Served by the Users endpoints (B3): each user row carries its **current subscription** and one **Studio status**; `GET /admin/users/counts` gives the status cards. The rule is in B3 under "Current subscription and status".
 
-### Payment history ⏳ pending (M4)
+### `GET /admin/payments` ✅ (M4)
 
-**No admin list endpoint yet.** Payments are recorded in `payments`. Each row has `type` (`new`, `renewal` or `refund`), `grossCents`, `storeFeeCents`, `netCents`, `currency`, `country`, `store`, `plan`, `customerEmail`, `occurredAt` and `environment`.
+`adminAuth('owner')`: **owner only** (editors get 403). Read only, not audited. Status codes: 200, 400, 401, 403.
+
+**Query (strict: an unknown key, a repeated key or an operator object like `searchTerm[$ne]=` is a 400):**
+- `searchTerm`: ≤ 100 characters, case-insensitive *contains* on `customerEmail` (regex characters are literal).
+- `store`: `apple` / `google`.
+- `type`: `new` / `renewal` / `refund`.
+- `month`: `YYYY-MM` (UTC), the same rules as the earnings summary (not before `2020-01`, not in the future). Omitted = every month.
+- `page`: 1–10 000. `limit`: 1–100, default 20.
+
+Production payments only (D2), newest first (`occurredAt`, then `_id`), on the `{ environment, occurredAt }` index. `meta = { page, limit, total, totalPage }`.
+
+```json
+{
+  "id": "…", "occurredAt": "2026-11-20T10:00:00.000Z", "type": "refund", "plan": "monthly",
+  "store": "apple", "currency": "EUR", "country": "LT",
+  "grossCents": -999, "storeFeeCents": -150, "netCents": -849,
+  "customer": { "userId": "…", "email": "ieva@example.com", "name": "Ieva", "deleted": false }
+}
+```
+
+- **Amounts (D3):** minor units of the row's own currency, never converted. Refunds are negative. Fee and net are the stored estimates (`STORE_FEE_RATE`).
+- **Customer:** `email` is the `customerEmail` written at purchase time. `name` is the live user's name. **`deleted: true`** when the account is gone: the delete cascade sets `userId` to null and keeps the payment and its email (tax records), so the row shows "Deleted user". A payment whose user was never known has `email: null` and `deleted: true`.
+- **Allow-list:** never `storeTransactionId`, `subscriptionId` or any token.
+
+### `GET /admin/payments/export.csv` ✅ (M6b)
+
+`limiter.exportLimiter` (10 / 15 min per IP) → `adminAuth('owner')` → the list's query without `page` / `limit` (strict, 400 otherwise). Streams **every** matching payment in the list's order. Same mechanics as M6a (B3): cursor with backpressure, closed on abort, connection cut on a mid-stream error, UTF-8 BOM, RFC 4180, formula escaping (`= + - @` TAB CR text gets a `'`), `text/csv; charset=utf-8`, `no-store`.
+
+- **File name:** `romu-payments-YYYY-MM.csv` with `month`, otherwise `romu-payments-YYYY-MM-DD.csv` (UTC date).
+- **Columns:** Payment ID, Date (UTC), Type, Plan, Store, Currency, Gross, Est. store fee, Est. net, Country, Customer email, Customer name, Deleted user (`yes`/`no`). Amounts are decimal numbers in the currency's own digits (a refund is `-9.99`, JPY has none).
+- **Audit (D4), fail closed:** before the first byte, `entityType: 'export'`, `action: 'payments_exported'`, `entityName: 'Payments'`, `changes: { filters: { month?, store?, type?, search?: true }, rowCount: null, completed: false }`. It's updated with `rowCount` / `completed` when the stream ends. **The search term is never stored**, only `search: true` (it's usually an email). A failed audit write is a JSON 500 and nothing is sent. The feed reads "Amanda exported 10 payments" ("started a payments export" when cut off).
 
 ### `GET /admin/earnings/summary` ✅ (M5)
 
@@ -841,7 +871,7 @@ The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, 
 - **Response:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="romu-users-YYYY-MM-DD.csv"` (UTC date), `Cache-Control: no-store`. The body is streamed from a database cursor (500 per batch) with backpressure, so it is never held in memory whole. If the stream fails after the first byte, the connection is cut, so the download fails instead of looking complete.
 - **Format:** UTF-8 **with a BOM** (Excel shows special characters correctly), RFC 4180 (comma, CRLF; a cell with `,` `"` CR/LF or leading/trailing space is quoted, with `"` doubled). **Formula-injection protection:** a text cell starting with `=` `+` `-` `@` TAB or CR gets a leading `'` (numbers are left alone). Dates are ISO 8601 UTC; an empty cell means none.
 - **Columns** (built from the list row, so the file has nothing the list doesn't already serve): User ID, Name, Email, Email verified (`yes`/`no`), Account status (`active`/`blocked`), Subscription status, Plan (`monthly`/`yearly`/`trial`), Store, Renews at, Ends at, Trial ends at, Joined, Last active, Country, Language, Timezone, Total sessions, Total minutes, Current streak, Best streak, Blocked at. Never included: the avatar URL, password hash, tokens, push tokens, `appAccountToken`, `socialAccounts`, store transaction ids.
-- **Audit (D4):** every export writes an `audit_logs` entry **before the first byte** (`entityType: 'export'`, a new `entityId` per export, `action: 'users_exported'`, `entityName: 'Users'`, `changes: { filters, rowCount: null, completed: false }`). When the stream ends, the same entry gets `rowCount` and `completed` (`false` = cut off: the client aborted or an error). It never stores the exported data or any email. `GET /admin/audit-logs` reads it as "Amanda exported 24 users" ("… started a users export" when cut off).
+- **Audit (D4):** every export writes an `audit_logs` entry **before the first byte** (`entityType: 'export'`, a new `entityId` per export, `action: 'users_exported'`, `entityName: 'Users'`, `changes: { filters, rowCount: null, completed: false }`). `filters` holds `status`, `subscriptionStatus`, `plan`, `joined`, `sort` and, when a search was used, **`search: true`: never the search term** (it can be an email; owner, 2026-12-06; entries written before that may hold `searchTerm`). When the stream ends, the same entry gets `rowCount` and `completed` (`false` = cut off: the client aborted or an error). It never stores the exported data or any email. `GET /admin/audit-logs` reads it as "Amanda exported 24 users" ("… started a users export" when cut off).
 
 ### `PATCH /admin/users/:id/status`
 
@@ -1091,7 +1121,7 @@ Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId
 - `description_edited`, `moved_category`, `edited`
 - `audio_uploaded`, `cover_replaced`, `icon_replaced`
 - `deleted`, `user_blocked` / `user_unblocked`, `user_deleted`
-- `users_exported` (`entityType: export`, M6a): `changes = { filters, rowCount, completed }`, no data
+- `users_exported` (`entityType: export`, M6a) and `payments_exported` (M6b): `changes = { filters, rowCount, completed }`, no data. A search is stored as `search: true`, never the term (since 2026-12-06; older `users_exported` entries may hold `searchTerm`)
 
 Read them with `GET /admin/audit-logs` (M2, above).
 
@@ -1130,8 +1160,6 @@ Store webhooks are exempt. Over the limit: 429.
 
 | Client | Missing | Notes |
 |---|---|---|
-| Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
-| Admin Dashboard | CSV export (Earnings) | Users done (M6a, `GET /admin/users/export.csv`) |
 | Admin Dashboard | Overview "Recently updated" (audit log read) | entries are already written |
 | Admin Dashboard | Admin delete of a user ("Delete account & data" in the user modal) | `userService.deleteAccount` exists; no admin route |
 | Mobile App | none required for billing | entitlement = `subscription.isActive`; a dedicated entitlement endpoint is not needed |

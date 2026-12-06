@@ -43,11 +43,15 @@ export const USER_EXPORT_COLUMNS: { header: string; value: (r: Row) => CsvValue 
   { header: 'Blocked at', value: (r) => r.blockedAt },
 ];
 
-const FILTER_KEYS = ['searchTerm', 'status', 'subscriptionStatus', 'plan', 'joined', 'sort'] as const;
+const FILTER_KEYS = ['status', 'subscriptionStatus', 'plan', 'joined', 'sort'] as const;
 
 // Only the known filter keys, for the audit entry (the route is strict anyway).
-const auditFilters = (query: UserFilterQuery) =>
-  Object.fromEntries(FILTER_KEYS.filter((k) => query[k] !== undefined && query[k] !== '').map((k) => [k, query[k]]));
+// The search term can be an email, so only `search: true` is kept (D4, owner
+// 2026-12-06); entries written before that still hold `searchTerm`.
+const auditFilters = (query: UserFilterQuery) => ({
+  ...Object.fromEntries(FILTER_KEYS.filter((k) => query[k] !== undefined && query[k] !== '').map((k) => [k, query[k]])),
+  ...(query.searchTerm?.trim() ? { search: true } : {}),
+});
 
 export const exportFilename = (now: Date) => `romu-users-${now.toISOString().slice(0, 10)}.csv`;
 

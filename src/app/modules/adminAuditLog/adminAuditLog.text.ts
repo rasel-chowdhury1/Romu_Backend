@@ -78,6 +78,14 @@ export const activityPhrase = (action: string, changes: Changes): string => {
       }
       return 'started a users export';
     }
+    // M6b, same shape as M6a.
+    case AUDIT_ACTION.PAYMENTS_EXPORTED: {
+      const rows = changes?.rowCount;
+      if (changes?.completed === true && typeof rows === 'number') {
+        return `exported ${rows} payment${rows === 1 ? '' : 's'}`;
+      }
+      return 'started a payments export';
+    }
     default:
       return 'made a change';
   }

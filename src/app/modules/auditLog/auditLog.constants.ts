@@ -24,6 +24,7 @@ export const AUDIT_ACTION = {
   USER_UNBLOCKED: 'user_unblocked',
   USER_DELETED: 'user_deleted',
   USERS_EXPORTED: 'users_exported',
+  PAYMENTS_EXPORTED: 'payments_exported',
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

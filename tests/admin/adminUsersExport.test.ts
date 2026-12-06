@@ -3,6 +3,7 @@ import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 import { syncAllIndexes } from '../helpers/models';
 import { createVerifiedUser } from '../helpers/users';
 import { createAdmin, loginAdmin, studio } from '../helpers/admins';
+import { parseCsv, raw } from '../helpers/csv';
 import app from '../../src/app';
 import { User } from '../../src/app/modules/user/user.model';
 import { UserDevice } from '../../src/app/modules/userDevice/userDevice.model';
@@ -24,44 +25,6 @@ afterAll(disconnectTestDb);
 
 const URL = '/users/export.csv'; // studio().call adds /api/v1/admin
 const HEADERS = USER_EXPORT_COLUMNS.map((c) => c.header);
-
-// The raw bytes, so the BOM is checked as sent (no decoder in between).
-const raw = (req: request.Test) =>
-  req.buffer(true).parse((res, cb) => {
-    const chunks: Buffer[] = [];
-    res.on('data', (c: Buffer) => chunks.push(c));
-    res.on('end', () => cb(null, Buffer.concat(chunks)));
-  });
-
-// Minimal RFC 4180 parser for the checks (quoted cells, "" escapes, CRLF).
-const parseCsv = (text: string) => {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i += 1;
-      } else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (ch === '\r' && text[i + 1] === '\n') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-      i += 1;
-    } else cell += ch;
-  }
-  if (cell || row.length) throw new Error('CSV does not end with CRLF');
-  return rows;
-};
 
 const download = async (call: Awaited<ReturnType<typeof studio>>['call'], qs = '') => {
   const res = await raw(call('get', `${URL}${qs}`)).expect(200);
@@ -209,8 +172,10 @@ describe('GET /admin/users/export.csv', () => {
       adminId: admin._id,
       action: 'users_exported',
       entityName: 'Users',
-      changes: { filters: { searchTerm: 'example', plan: 'monthly' }, rowCount: 0, completed: true },
+      changes: { filters: { plan: 'monthly', search: true }, rowCount: 0, completed: true },
     });
+    // Only that a search was used, never the term (D4, 2026-12-06).
+    expect(logs[0].changes).toEqual({ filters: { plan: 'monthly', search: true }, rowCount: 0, completed: true });
     expect(logs[1].changes).toEqual({ filters: { sort: 'email' }, rowCount: 2, completed: true });
     expect(JSON.stringify(logs)).not.toContain('@example.com');
 

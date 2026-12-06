@@ -78,6 +78,7 @@ describe('indexes (syncIndexes)', () => {
       expect.arrayContaining([
         '{"storeTransactionId":1}',
         '{"occurredAt":1}',
+        '{"environment":1,"occurredAt":1}',
         '{"store":1,"type":1}',
         '{"userId":1,"occurredAt":1}',
       ]),
