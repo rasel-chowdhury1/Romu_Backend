@@ -408,11 +408,11 @@ Replaces the current `Otp` model (plaintext code, keyed by email).
 | Field | Type | Req | Notes |
 | --- | --- | --- | --- |
 | adminId | ObjectId → Admin | | SET NULL on admin delete |
-| entityType | enum `practice, category, user` | ✓ | |
+| entityType | enum `practice, category, user, export` | ✓ | `export` = a Studio CSV export (M6, D4): `entityId` is a new id per export |
 | entityId | ObjectId | ✓ | **no `ref`**: logs outlive the entity |
-| action | String | ✓ | values from an `AUDIT_ACTION` constant: `created, published, unpublished, audio_uploaded, cover_replaced, description_edited, moved_category, featured, deleted, user_blocked, user_deleted`, plus `edited` (other fields), `unfeatured`, `recommended`, `unrecommended`, `icon_replaced`, `user_unblocked` |
+| action | String | ✓ | values from an `AUDIT_ACTION` constant: `created, published, unpublished, audio_uploaded, cover_replaced, description_edited, moved_category, featured, deleted, user_blocked, user_deleted`, plus `edited` (other fields), `unfeatured`, `recommended`, `unrecommended`, `icon_replaced`, `user_unblocked`, `users_exported` |
 | entityName | String | | **Name snapshot (decision D4, with M2):** the practice title, category name or user display name once the change is applied (null for a user without a name; **never an email**), so the log still reads after a hard delete. Every new entry sets it. Not in `changes`, where a rename's `name`/`title` before/after would collide. Older entries have none: readers fall back to the step-1 user `changes.name` string, `changes.before/after.name`, `changes.after.title`. |
-| changes | Mixed | | before/after of changed fields. `moved_category` also carries `toCategoryName`; a category `deleted` from move-and-delete carries `movedSessionsTo` and `movedCount`. |
+| changes | Mixed | | before/after of changed fields. `moved_category` also carries `toCategoryName`; a category `deleted` from move-and-delete carries `movedSessionsTo` and `movedCount`. `users_exported` carries `{ filters, rowCount, completed }` (never the data or an email); it is written before the export streams and updated with `rowCount`/`completed` when it ends, the only entry changed after it is written. |
 | createdAt | timestamp (no updatedAt) | | |
 
 **Indexes:** `{ entityType: 1, createdAt: -1 }` for Overview "Recently updated" (SPEC §8); `{ entityId: 1, createdAt: -1 }` for the newest entry per entity (`GET /admin/audit-logs?latest=true`).

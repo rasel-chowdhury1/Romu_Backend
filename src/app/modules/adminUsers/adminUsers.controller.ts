@@ -3,6 +3,7 @@ import catchAsync from '../../utils/catchAsync';
 import sendResponse from '../../utils/sendResponse';
 import { userService } from '../user/user.service';
 import { adminUsersService } from './adminUsers.service';
+import { adminUsersExportService } from './adminUsers.export';
 
 // Allow-listed rows only (adminUsers.serializer); the query is validated strictly.
 const listUsers = catchAsync(async (req, res) => {
@@ -27,6 +28,14 @@ const countUsers = catchAsync(async (_req, res) => {
     message: 'User counts fetched successfully',
     data,
   });
+});
+
+// M6a: a CSV file, not the JSON envelope, so this is the one handler without
+// sendResponse: the service streams the rows straight into `res`. Errors
+// before the first byte (validation, audit write) still reach the JSON
+// error handler through catchAsync.
+const exportUsers = catchAsync(async (req, res) => {
+  await adminUsersExportService.exportUsers(req.query, req.admin.adminId, res);
 });
 
 // Block signs the user out everywhere; audited.
@@ -67,6 +76,7 @@ const deleteUser = catchAsync(async (req, res) => {
 export const adminUsersController = {
   listUsers,
   countUsers,
+  exportUsers,
   getUser,
   updateStatus,
   deleteUser,

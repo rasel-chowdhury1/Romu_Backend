@@ -105,8 +105,12 @@ const adminRefreshLimiter = createLimiter(60, 'Too many session refreshes. Pleas
 // Public contact form emails the admin
 const contactLimiter = createLimiter(5, 'Too many messages. Please try again after 15 minutes.');
 
+// Studio CSV exports (M6): each one reads the whole filtered collection.
+const exportLimiter = createLimiter(10, 'Too many exports. Please try again after 15 minutes.');
+
 export const limiter = {
   contactLimiter,
+  exportLimiter,
   rootlimiter,
   loginLimiter,
   createUserLimiter,

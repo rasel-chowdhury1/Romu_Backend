@@ -1,4 +1,6 @@
-export const AUDIT_ENTITY_TYPES = ['practice', 'category', 'user'] as const;
+// `export`: a Studio CSV export (D4); entityId is the export's own new id,
+// changes = { filters, rowCount, completed }, never the exported data.
+export const AUDIT_ENTITY_TYPES = ['practice', 'category', 'user', 'export'] as const;
 
 // Stored as a plain string so new actions don't need a schema change;
 // use these values when writing logs.
@@ -21,6 +23,7 @@ export const AUDIT_ACTION = {
   USER_BLOCKED: 'user_blocked',
   USER_UNBLOCKED: 'user_unblocked',
   USER_DELETED: 'user_deleted',
+  USERS_EXPORTED: 'users_exported',
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

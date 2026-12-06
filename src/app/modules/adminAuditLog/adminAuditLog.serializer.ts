@@ -63,6 +63,10 @@ const entityOf = (log: AuditLogDoc, maps: LookupMaps) => {
       practiceType: p?.type ?? null,
     };
   }
+  // A CSV export (M6) has no document of its own; nothing to look up.
+  if (type === 'export') {
+    return { type, id, name: `${nonEmpty(log.entityName) ?? 'Users'} export`, deleted: false, practiceType: null };
+  }
   if (type === 'category') {
     const c = maps.categories.get(id);
     return { type, id, name: c?.name ?? snapshot ?? DELETED_ENTITY_LABEL.category, deleted: !c, practiceType: null };

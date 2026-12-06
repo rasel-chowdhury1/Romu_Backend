@@ -70,6 +70,14 @@ export const activityPhrase = (action: string, changes: Changes): string => {
       return 'unblocked';
     case AUDIT_ACTION.USER_DELETED:
       return 'deleted the account';
+    // M6a. rowCount is set when the stream ends; completed false = cut off.
+    case AUDIT_ACTION.USERS_EXPORTED: {
+      const rows = changes?.rowCount;
+      if (changes?.completed === true && typeof rows === 'number') {
+        return `exported ${rows} user${rows === 1 ? '' : 's'}`;
+      }
+      return 'started a users export';
+    }
     default:
       return 'made a change';
   }

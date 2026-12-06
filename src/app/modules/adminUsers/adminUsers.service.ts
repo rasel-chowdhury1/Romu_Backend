@@ -45,7 +45,7 @@ type ListQuery = {
 type UserRow = TUser & SubscriptionFields;
 
 const DAY_MS = 86_400_000;
-const ROW_PROJECTION: PipelineStage.Project = {
+export const ROW_PROJECTION: PipelineStage.Project = {
   $project: Object.fromEntries(ADMIN_USER_ROW_FIELDS.split(' ').map((f) => [f, 1])),
 };
 
@@ -57,15 +57,12 @@ export const joinedSince = (joined: AdminUserJoined, now: Date) => {
   return new Date(utcDayStart(now).getTime() - (days - 1) * DAY_MS);
 };
 
-// M3. One aggregation for every filter. Without a subscription filter the
-// lookup runs for the page only (sort + skip + limit first, as find() did);
-// with one, it runs per matching user, then the page is cut. Same sort keys
-// and _id tie-break as before, so paging stays stable.
-const listUsers = async (query: ListQuery, now = new Date()) => {
-  const page = Math.max(1, Number(query.page) || 1);
-  const limit = Number(query.limit) || ADMIN_USERS_DEFAULT_LIMIT;
-  const skip = (page - 1) * limit;
+// The list's filters and sort, shared with the CSV export (M6a) so "Export"
+// returns exactly what the list shows. `match` applies to users before the
+// subscription lookup, `subMatch` after it (empty = no subscription filter).
+export type UserFilterQuery = Omit<ListQuery, 'page' | 'limit'>;
 
+export const buildUserQuery = (query: UserFilterQuery, now: Date) => {
   const match: Record<string, unknown> = {};
   if (query.status) match.status = query.status; // exact match
   const term = query.searchTerm?.trim();
@@ -83,6 +80,19 @@ const listUsers = async (query: ListQuery, now = new Date()) => {
   const direction = sort.startsWith('-') ? -1 : 1;
   const field = sort.replace(/^-/, '');
   const sortStage: PipelineStage.Sort = { $sort: { [field]: direction, _id: direction } };
+  return { match, subMatch, sortStage };
+};
+
+// M3. One aggregation for every filter. Without a subscription filter the
+// lookup runs for the page only (sort + skip + limit first, as find() did);
+// with one, it runs per matching user, then the page is cut. Same sort keys
+// and _id tie-break as before, so paging stays stable.
+const listUsers = async (query: ListQuery, now = new Date()) => {
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Number(query.limit) || ADMIN_USERS_DEFAULT_LIMIT;
+  const skip = (page - 1) * limit;
+
+  const { match, subMatch, sortStage } = buildUserQuery(query, now);
   const lookup = currentSubscriptionStages(now);
 
   let users: UserRow[];

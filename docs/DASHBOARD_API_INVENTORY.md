@@ -138,7 +138,7 @@ UI ↔ API: `iconBg`/`iconColor`/`iconType` → `color` + `iconUrl`; `sessionsCo
 | M3 | Subscription list/filter/detail, counts per status | Users | **Backend ✅ 2026-12-06 (step 5a):** see 2.3 U1/U3/U5 and API.md B3; Overview `users.subscriptions` (B5). Dashboard in 5b. |
 | M4 | Payments list (search, store, type, month, pagination) | `/dashboard/earnings` | `payments` collection is ready. |
 | M5 | Earnings summary per month (gross, fees, net, payments split new/renewal, refunds, month-over-month) | Earnings KPI cards; Overview Earnings card | `paymentService.earningsSummary` exists without a route. It does not split new vs renewal and has no month-over-month comparison. |
-| M6 | CSV export (Users, Earnings) | Users, Earnings | |
+| M6 | CSV export (Users, Earnings) | Users, Earnings | **M6a Users ✅ 2026-12-06:** `GET /admin/users/export.csv` (owner only, list filters, streamed, BOM, formula-escaped, audited). M6b Payments with M4. |
 | M7 | Admin delete user | Users modal | `userService.deleteAccount` exists. |
 | M8 | Admin notifications inbox, push notifications | `notification(s)` pages | Template leftovers; FCM is "to be rebuilt" (CLAUDE.md). Out of scope. |
 | M9 | Analytics, distributors report | `analytics`, `report` | Template leftovers from another project, with no Romu meaning. Out of scope. |

@@ -678,7 +678,7 @@ What the dashboard needs versus what exists today:
 | Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ✅ (M3) | `GET /admin/users/:id` (B3) |
 | Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
 | Earnings summary (gross, store fees, net, refunds per month) | ⏳ pending (internal service only) | none |
-| CSV export (Users, Earnings) | ⏳ pending | none |
+| CSV export (Users, Earnings) | 🟨 Users ✅ (M6a), Earnings pending (M6b) | `GET /admin/users/export.csv` (B3) |
 | Subscription management actions (change plan, cancel, refund) | ✖ not planned | Apple / Google only, by design |
 
 ### `GET /admin/settings/plans` ✅
@@ -788,7 +788,7 @@ Query parameters (strict: any other parameter, a repeated parameter, `fields`, a
 
 **Performance:** without `subscriptionStatus` / `plan` the subscription lookup runs only for the page's rows. With one of them, and for `/counts` and the Overview, it runs once per matching user (an index hit on `subscriptions { userId, status }`), so the cost grows with the number of users. That's fine up to tens of thousands of users; past ~50k, count from the subscriptions side or cache the counts.
 
-CSV export is **pending** (M6).
+The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, below).
 
 ### `GET /admin/users/counts` (M3)
 
@@ -798,6 +798,17 @@ CSV export is **pending** (M6).
 ```json
 { "data": { "total": 24, "subscribed": 8, "on_trial": 2, "cancels": 1, "expired": 10, "blocked": 3 } }
 ```
+
+### `GET /admin/users/export.csv` (M6a)
+
+- **Auth:** **owner only** (`adminAuth('owner')`; editors get 403). The file holds every matching user's email.
+- **Rate limit:** 10 exports per 15 minutes per IP (`limiter.exportLimiter`).
+- **Status codes:** 200 (a CSV file), 400 (invalid or unknown query parameter), 401, 403, 429, 500 (nothing sent if the audit entry can't be written).
+- **Query:** the list's filters and sort: `searchTerm`, `status`, `subscriptionStatus`, `plan`, `joined`, `sort`, with the same values and strictness as `GET /admin/users`. There's no paging: `page` / `limit` are a 400. The rows and their order are exactly the list's for the same query (one shared filter builder, `buildUserQuery`).
+- **Response:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="romu-users-YYYY-MM-DD.csv"` (UTC date), `Cache-Control: no-store`. The body is streamed from a database cursor (500 per batch) with backpressure, so it is never held in memory whole. If the stream fails after the first byte, the connection is cut, so the download fails instead of looking complete.
+- **Format:** UTF-8 **with a BOM** (Excel shows special characters correctly), RFC 4180 (comma, CRLF; a cell with `,` `"` CR/LF or leading/trailing space is quoted, with `"` doubled). **Formula-injection protection:** a text cell starting with `=` `+` `-` `@` TAB or CR gets a leading `'` (numbers are left alone). Dates are ISO 8601 UTC; an empty cell means none.
+- **Columns** (built from the list row, so the file has nothing the list doesn't already serve): User ID, Name, Email, Email verified (`yes`/`no`), Account status (`active`/`blocked`), Subscription status, Plan (`monthly`/`yearly`/`trial`), Store, Renews at, Ends at, Trial ends at, Joined, Last active, Country, Language, Timezone, Total sessions, Total minutes, Current streak, Best streak, Blocked at. Never included: the avatar URL, password hash, tokens, push tokens, `appAccountToken`, `socialAccounts`, store transaction ids.
+- **Audit (D4):** every export writes an `audit_logs` entry **before the first byte** (`entityType: 'export'`, a new `entityId` per export, `action: 'users_exported'`, `entityName: 'Users'`, `changes: { filters, rowCount: null, completed: false }`). When the stream ends, the same entry gets `rowCount` and `completed` (`false` = cut off: the client aborted or an error). It never stores the exported data or any email. `GET /admin/audit-logs` reads it as "Amanda exported 24 users" ("… started a users export" when cut off).
 
 ### `PATCH /admin/users/:id/status`
 
@@ -887,7 +898,7 @@ CSV export is **pending** (M6).
 
 | Param | Values | Notes |
 |---|---|---|
-| `entityType` | `practice` \| `category` \| `user` | optional filter |
+| `entityType` | `practice` \| `category` \| `user` \| `export` | optional filter (`export` = Studio CSV exports, M6) |
 | `entityId` | comma-separated ObjectIds, 1–20 | optional filter; duplicates ignored |
 | `latest` | `true` \| `false` | `true` = only the newest entry of each entity; **needs `entityId`** |
 | `page` | 1–10 000 | default 1 |
@@ -1036,9 +1047,10 @@ Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId
 - `created`, `published` / `unpublished`, `featured` / `unfeatured`, `recommended` / `unrecommended`
 - `description_edited`, `moved_category`, `edited`
 - `audio_uploaded`, `cover_replaced`, `icon_replaced`
-- `deleted`, `user_blocked` / `user_unblocked`
+- `deleted`, `user_blocked` / `user_unblocked`, `user_deleted`
+- `users_exported` (`entityType: export`, M6a): `changes = { filters, rowCount, completed }`, no data
 
-There is **no endpoint to read the audit log yet** (Overview "Recently updated" is pending).
+Read them with `GET /admin/audit-logs` (M2, above).
 
 ---
 
@@ -1077,7 +1089,7 @@ Store webhooks are exempt. Over the limit: 429.
 |---|---|---|
 | Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
 | Admin Dashboard | Earnings summary | wrap the existing `paymentService.earningsSummary` (production only) in a route |
-| Admin Dashboard | CSV export (Users, Earnings) | |
+| Admin Dashboard | CSV export (Earnings) | Users done (M6a, `GET /admin/users/export.csv`) |
 | Admin Dashboard | Overview "Recently updated" (audit log read) | entries are already written |
 | Admin Dashboard | Admin delete of a user ("Delete account & data" in the user modal) | `userService.deleteAccount` exists; no admin route |
 | Mobile App | none required for billing | entitlement = `subscription.isActive`; a dedicated entitlement endpoint is not needed |

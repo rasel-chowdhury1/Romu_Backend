@@ -41,6 +41,11 @@ const listSchema = z.object({
     .strict(),
 });
 
+// M6a: the list's filters and sort, no paging (the whole filtered result).
+const exportSchema = z.object({
+  query: listSchema.shape.query.omit({ page: true, limit: true }).strict(),
+});
+
 // GET /admin/users/counts takes no parameters.
 const countsSchema = z.object({
   query: z.object({}).strict(),
@@ -58,6 +63,7 @@ const idSchema = z.object({
 export const adminUsersValidation = {
   listSchema,
   countsSchema,
+  exportSchema,
   idSchema,
   updateStatusSchema,
 };
