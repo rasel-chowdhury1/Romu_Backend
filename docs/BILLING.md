@@ -172,7 +172,7 @@ Both must be reachable over HTTPS without any extra auth, and are exempt from th
   - Apple prices arrive in milliunits; Google's are the base plan's recurring price.
   - `storeFeeCents = round(gross × STORE_FEE_RATE)` and `netCents = gross − fee`.
   - **These are estimates.** Real payouts (exchange rates, taxes, the exact commission) come from App Store Connect → Payments and Financial Reports and from Play Console → Download reports → Financial.
-- **Sandbox:** `payments.environment` is copied from the subscription. Earnings (`paymentService.earningsSummary`) count `production` only.
+- **Sandbox:** `payments.environment` is copied from the subscription. Earnings (`GET /admin/earnings/summary`, the overview `earnings` block) count `production` only.
 - **Account deletion:** subscriptions and payments are kept with `userId: null` (tax records). `DELETE /users/me` warns when a store subscription is still renewing, because deleting the account does not cancel it.
 
 ## Operations and troubleshooting

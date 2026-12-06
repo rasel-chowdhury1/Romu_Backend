@@ -4,8 +4,8 @@ import validateRequest from '../../middleware/validateRequest';
 import { adminOverviewController } from './adminOverview.controller';
 import { adminOverviewValidation } from './adminOverview.validation';
 
-// Mounted at /admin/overview (M1). Users block now; trial/subscribed with M3,
-// earnings with M5.
+// Mounted at /admin/overview (M1): users block (D1, M3 footer) and, for the
+// owner only, the earnings block (M5).
 export const adminOverviewRoutes = Router();
 
 adminOverviewRoutes.get(

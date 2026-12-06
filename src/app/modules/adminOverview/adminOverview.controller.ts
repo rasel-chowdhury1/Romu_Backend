@@ -3,8 +3,8 @@ import catchAsync from '../../utils/catchAsync';
 import sendResponse from '../../utils/sendResponse';
 import { adminOverviewService } from './adminOverview.service';
 
-const getOverview = catchAsync(async (_req, res) => {
-  const data = await adminOverviewService.getOverview();
+const getOverview = catchAsync(async (req, res) => {
+  const data = await adminOverviewService.getOverview(new Date(), req.admin.role);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,

@@ -416,8 +416,8 @@ const printSummary = async () => {
 
 // ---- Commands ---------------------------------------------------------------
 
-const seed = async () => {
-  const now = new Date();
+// `now` lets tests pin the run day (the CLI uses the real time).
+const seed = async (now = new Date()) => {
   let created = 0;
   for (const sc of scenarios(now)) {
     const email = `test.user${pad(sc.user)}@example.com`;

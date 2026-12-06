@@ -20,6 +20,7 @@ import { studioPracticeRoutes } from "../modules/studioPractice/studioPractice.r
 import { studioCategoryRoutes } from "../modules/studioCategory/studioCategory.route";
 import { adminOverviewRoutes } from "../modules/adminOverview/adminOverview.route";
 import { adminAuditLogRoutes } from "../modules/adminAuditLog/adminAuditLog.route";
+import { adminEarningsRoutes } from "../modules/adminEarnings/adminEarnings.route";
 
 const router = Router();
 
@@ -115,6 +116,10 @@ const moduleRoutes = [
   {
     path: "/admin/audit-logs",
     route: adminAuditLogRoutes
+  },
+  {
+    path: "/admin/earnings",
+    route: adminEarningsRoutes
   },
 
 ];

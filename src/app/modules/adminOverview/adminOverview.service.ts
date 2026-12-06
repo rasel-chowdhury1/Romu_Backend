@@ -1,11 +1,15 @@
 import { User } from '../user/user.model';
 import { countUsersByStatus } from '../adminUsers/adminUsers.subscription';
+import { ADMIN_ROLE, AdminRole } from '../admin/admin.constants';
+import { adminEarningsService } from '../adminEarnings/adminEarnings.service';
+import { changePercent } from '../../utils/changePercent';
 
 // M1 (users block, D1): verified users only (any status; blocked accounts
 // count), joined date = createdAt. Two rolling 30-day windows of whole UTC
 // days: "last" = the 30 days ending today (today included, up to now),
 // "previous" = the 30 days before that. `subscriptions` (M3) uses the Users
-// page status rule over the same verified users. Earnings (M5) come later.
+// page status rule over the same verified users. `earnings` (M5) is for the
+// owner only (null for editors): adminEarningsService.overviewBlock.
 export const OVERVIEW_WINDOW_DAYS = 30;
 
 const DAY_MS = 86_400_000;
@@ -14,9 +18,7 @@ const VERIFIED = { emailVerifiedAt: { $ne: null } };
 export const utcDayStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-// Percentage change rounded to 1 decimal; null when there's nothing to compare with.
-export const changePercent = (current: number, previous: number) =>
-  previous === 0 ? null : Math.round(((current - previous) / previous) * 1000) / 10;
+export { changePercent };
 
 export type OverviewDay = { date: string; newUsers: number; total: number };
 
@@ -64,10 +66,13 @@ const usersBlock = async (now: Date) => {
   };
 };
 
-const getOverview = async (now = new Date()) => ({
-  users: await usersBlock(now),
-  generatedAt: now.toISOString(),
-});
+const getOverview = async (now = new Date(), role?: AdminRole) => {
+  const [users, earnings] = await Promise.all([
+    usersBlock(now),
+    role === ADMIN_ROLE.OWNER ? adminEarningsService.overviewBlock(now) : null,
+  ]);
+  return { users, earnings, generatedAt: now.toISOString() };
+};
 
 export const adminOverviewService = {
   getOverview,

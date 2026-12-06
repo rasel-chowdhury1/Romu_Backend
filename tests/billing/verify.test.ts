@@ -31,7 +31,7 @@ import { StoreVerificationError } from '../../src/app/modules/billing/billing.er
 import { Subscription } from '../../src/app/modules/subscription/subscription.model';
 import { subscriptionService } from '../../src/app/modules/subscription/subscription.service';
 import { Payment } from '../../src/app/modules/payment/payment.model';
-import { paymentService } from '../../src/app/modules/payment/payment.service';
+import { adminEarningsService } from '../../src/app/modules/adminEarnings/adminEarnings.service';
 import { User } from '../../src/app/modules/user/user.model';
 import { appleMilliunitsToMinor, googleMoneyToMinor, splitStoreFee, toCountryCode } from '../../src/app/modules/billing/money';
 
@@ -204,8 +204,18 @@ describe('POST /app/billing/verify (Apple)', () => {
     });
     await appleVerify(prod, appleStatus(1, prod), other.access).expect(200);
 
-    const earnings = await paymentService.earningsSummary({ from: at(-30), to: at(60) });
-    expect(earnings).toEqual([{ currency: 'EUR', grossCents: 999, storeFeeCents: 150, netCents: 849, payments: 1, refunds: 0 }]);
+    // The Studio earnings summary (M5) for the month of the production charge.
+    const charge = await Payment.findOne({ environment: 'production' }).lean();
+    const month = charge!.occurredAt.toISOString().slice(0, 7);
+    const { eur, otherCurrencies } = await adminEarningsService.getSummary({ month }, new Date('2100-01-01T00:00:00Z'));
+    expect(eur.current).toMatchObject({
+      grossCents: 999,
+      storeFeeCents: 150,
+      netCents: 849,
+      payments: 1,
+      refunds: { count: 0, grossCents: 0 },
+    });
+    expect(otherCurrencies).toEqual([]);
   });
 });
 

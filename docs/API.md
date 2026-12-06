@@ -677,7 +677,7 @@ What the dashboard needs versus what exists today:
 | Subscription listing with filters (Users page: plan, status, joined) | ✅ (M3) | `GET /admin/users` (B3) |
 | Subscription details (Users modal: plan, trial ends, renews / ends, store, first charge) | ✅ (M3) | `GET /admin/users/:id` (B3) |
 | Payment history (Earnings page: payments list, search, store / type / month filters) | ⏳ pending | none |
-| Earnings summary (gross, store fees, net, refunds per month) | ⏳ pending (internal service only) | none |
+| Earnings summary (gross, store fees, net, refunds per month) | ✅ (M5, owner only) | `GET /admin/earnings/summary` (below), `GET /admin/overview` `earnings` (B5) |
 | CSV export (Users, Earnings) | 🟨 Users ✅ (M6a), Earnings pending (M6b) | `GET /admin/users/export.csv` (B3) |
 | Subscription management actions (change plan, cancel, refund) | ✖ not planned | Apple / Google only, by design |
 
@@ -709,18 +709,51 @@ What the dashboard needs versus what exists today:
 
 Served by the Users endpoints (B3): each user row carries its **current subscription** and one **Studio status**; `GET /admin/users/counts` gives the status cards. The rule is in B3 under "Current subscription and status".
 
-### Payment history and earnings summary ⏳ pending
+### Payment history ⏳ pending (M4)
 
-**No admin endpoint exists.**
-- **What's stored:** payments are recorded in `payments`. Each row has `type` (`new`, `renewal` or `refund`), `grossCents`, `storeFeeCents`, `netCents`, `currency`, `country`, `store`, `plan`, `customerEmail`, `occurredAt` and `environment`.
-- **Internal summary:** `paymentService.earningsSummary({ from, to })` exists in the code but has **no route**. It aggregates **production** payments per currency into `{ currency, grossCents, storeFeeCents, netCents, payments, refunds }`.
-- **Store fees are estimates:** `STORE_FEE_RATE`, default 15 %. Real payouts come from the stores' financial reports ([BILLING.md](BILLING.md#status-payments-and-money)).
+**No admin list endpoint yet.** Payments are recorded in `payments`. Each row has `type` (`new`, `renewal` or `refund`), `grossCents`, `storeFeeCents`, `netCents`, `currency`, `country`, `store`, `plan`, `customerEmail`, `occurredAt` and `environment`.
+
+### `GET /admin/earnings/summary` ✅ (M5)
+
+`adminAuth('owner')`: **owner only** (editors get 403, 2026-12-06). Read only, not audited. Status codes: 200, 400, 401, 403.
+
+**Query (strict, anything else is a 400):** `month=YYYY-MM` (UTC), optional; the default is the current UTC month. 400 for another format, a month before `2020-01` or a future month.
+
+```json
+{
+  "month": "2026-11",
+  "isCurrentMonth": false,
+  "range":    { "month": "2026-11", "from": "2026-11-01T00:00:00.000Z", "to": "2026-12-01T00:00:00.000Z", "partial": false },
+  "previous": { "month": "2026-10", "from": "2026-10-01T00:00:00.000Z", "to": "2026-11-01T00:00:00.000Z", "partial": false },
+  "feeRate": 0.15,
+  "eur": {
+    "current":  { "grossCents": 10994, "storeFeeCents": 1650, "netCents": 9344, "payments": 7,
+                  "new": { "count": 2, "grossCents": 6998 }, "renewals": { "count": 5, "grossCents": 4995 },
+                  "refunds": { "count": 1, "grossCents": -999 } },
+    "previous": { "…": "the same totals for the comparison window" },
+    "change":   { "netPct": -8.3, "grossPct": -8.3, "paymentsDiff": 0 }
+  },
+  "otherCurrencies": [
+    { "currency": "GBP", "current": { "…": "totals" }, "previous": { "…": "totals" } },
+    { "currency": "PLN", "current": { "…": "totals" }, "previous": { "…": "totals" } }
+  ],
+  "firstMonth": "2026-09"
+}
+```
+
+- **Production only (D2):** sandbox payments are never counted.
+- **Per currency, no FX (D3):** `eur` feeds the € cards. Every other currency with payments in either window has its own totals in `otherCurrencies` (sorted by code) and is **never** added to the € numbers. Amounts are integer minor units of their own currency.
+- **Totals:** `new` / `renewals` = charges by type (count + gross). `payments` = charges only (`new.count + renewals.count`). `refunds` = refund rows, **negative** gross as stored. `grossCents` = charges + refunds. `storeFeeCents` = Σ the rows' fees (a refund row holds a negative fee). `netCents` = `grossCents − storeFeeCents`.
+- **Store fees and net are estimates:** each row's fee was estimated with `STORE_FEE_RATE` when the row was written. `feeRate` is today's rate, for the label. Real payouts come from the stores' financial reports ([BILLING.md](BILLING.md#status-payments-and-money)).
+- **Windows (UTC, `to` exclusive):** a past month is compared with the whole previous month. The **current month** runs from the 1st up to now (`partial: true`) and is compared with **the same elapsed time of the previous month** (Dec 1 – Dec 6 15:30 vs Nov 1 – Nov 6 15:30), capped at that month's end (Mar 31 → all of February).
+- **`change`:** `netPct` / `grossPct` = `(current − previous) / previous × 100`, 1 decimal, **`null` when the previous value is 0**. `paymentsDiff` = `current.payments − previous.payments`.
+- **`firstMonth`:** the month of the earliest production payment (`null` when there is none), so the month picker can start there.
 
 ### Production vs sandbox payments
 
 - **Where `environment` comes from:** every subscription and payment has `environment: "production" | "sandbox"`. Sandbox covers Apple sandbox / TestFlight and Google test purchases.
 - **Entitlement:** sandbox subscriptions **do** unlock premium. App Review needs that.
-- **Earnings:** sandbox payments are **never** counted. The internal earnings summary filters `environment: "production"`, and any future earnings or overview endpoint must do the same.
+- **Earnings:** sandbox payments are **never** counted. `GET /admin/earnings/summary` and the overview `earnings` block filter `environment: "production"`, and any future earnings endpoint (M4 list, M6b export) must do the same.
 - **Refunds:** stored as negative payments (`type: "refund"`) and subtracted from earnings.
 
 ### Subscription management actions
@@ -862,11 +895,11 @@ The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, 
 - **Store subscription:** **not cancelled** (only the user can, in the App Store / Google Play). Deleting is allowed anyway (decision D5). The response's `subscription` is the live production subscription read just before the delete (same shape as `GET /admin/users/:id`), or `null`. If `autoRenew` is true, the store keeps charging; the Studio warns about this before it confirms.
 - **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "subscription": null } }`.
 
-## B5. Overview ✅ (users block with trial/subscribed, audit log)
+## B5. Overview ✅ (users block with trial/subscribed, earnings, audit log)
 
 ### `GET /admin/overview` (M1)
 
-`adminAuth()`. No query parameters (any parameter is a 400). Read only, not audited.
+`adminAuth()`. No query parameters (any parameter is a 400). Read only, not audited. `earnings` is filled for the **owner** only and is `null` for editors (M5 is owner only).
 
 ```json
 {
@@ -878,6 +911,16 @@ The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, 
     "daily": [{ "date": "2026-11-07", "newUsers": 1, "total": 16 }, "… 30 entries, the last is today"],
     "subscriptions": { "onTrial": 2, "subscribed": 8, "cancels": 1 }
   },
+  "earnings": {
+    "month": "2026-12",
+    "partial": true,
+    "previous": { "month": "2026-11", "from": "2026-11-01T00:00:00.000Z", "to": "2026-11-06T15:30:00.001Z", "partial": true },
+    "netCents": 6797,
+    "previousNetCents": 2547,
+    "changePct": 166.9,
+    "monthly": [{ "month": "2026-01", "netCents": 0 }, "… 12 entries, the last is the current month to date"],
+    "otherCurrencyCount": 1
+  },
   "generatedAt": "2026-12-06T15:30:00.000Z"
 }
 ```
@@ -888,7 +931,7 @@ The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, 
 - `changePct`: `(newLast30Days − newPrevious30Days) / newPrevious30Days × 100`, rounded to 1 decimal; **`null` when `newPrevious30Days` is 0**.
 - `daily`: one entry per UTC day of the last window, oldest first; `total` is the running count at the end of that day (for the sparkline), so the last entry's `total` equals `users.total`.
 - `subscriptions` (M3, the "N on free trial · N subscribed" footer): the counted users per Users-page status (B3 rule: production only, blocked users count as `blocked` and so are in none of these). It differs from `GET /admin/users/counts` only by unverified users, who can't buy anything.
-- Earnings (M5) will be added as its own block.
+- `earnings` (M5, owner only; `null` for editors): the **EUR** estimated net of the current UTC month to date, with the same rules as `GET /admin/earnings/summary` for the current month (production only, compared with the same elapsed time of the previous month, `changePct` `null` when the previous net is 0). `monthly` = the EUR est. net of the last 12 UTC months, oldest first (sparkline). `otherCurrencyCount` = currencies other than EUR with payments this month (never added to the €, D3).
 
 ### `GET /admin/audit-logs` (M2)
 
@@ -1088,7 +1131,6 @@ Store webhooks are exempt. Over the limit: 429.
 | Client | Missing | Notes |
 |---|---|---|
 | Admin Dashboard | Payment history | list with search, store / type / month filters, pagination |
-| Admin Dashboard | Earnings summary | wrap the existing `paymentService.earningsSummary` (production only) in a route |
 | Admin Dashboard | CSV export (Earnings) | Users done (M6a, `GET /admin/users/export.csv`) |
 | Admin Dashboard | Overview "Recently updated" (audit log read) | entries are already written |
 | Admin Dashboard | Admin delete of a user ("Delete account & data" in the user modal) | `userService.deleteAccount` exists; no admin route |
