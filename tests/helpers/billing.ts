@@ -33,7 +33,7 @@ export const applePaidMonth = (n: number, overrides: Partial<AppleTransaction> =
     purchaseDate: at(7 + (n - 1) * 30),
     expiresDate: at(7 + n * 30),
     isFreeTrial: false,
-    price: 11990,
+    price: 9990,
     ...overrides,
   });
 
@@ -65,7 +65,7 @@ export const googlePurchase = (overrides: Partial<GoogleSubscriptionPurchase> & 
       {
         productId: 'romu_monthly',
         expiryTime: at(7).toISOString(),
-        autoRenewingPlan: { autoRenewEnabled: true, recurringPrice: { currencyCode: 'EUR', units: '11', nanos: 990000000 } },
+        autoRenewingPlan: { autoRenewEnabled: true, recurringPrice: { currencyCode: 'EUR', units: '9', nanos: 990000000 } },
         offerDetails: { basePlanId: 'monthly', offerId: 'free-trial-7d' },
         offerPhase: { freeTrial: {} },
         latestSuccessfulOrderId: 'GPA.3300-0000-0000-00001',

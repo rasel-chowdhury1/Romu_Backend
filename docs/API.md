@@ -180,7 +180,7 @@ Romù Premium is sold only through the App Store and Google Play. The backend:
     "trialDays": 7,
     "plans": [
       {
-        "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month",
+        "plan": "monthly", "productId": "romu_monthly", "price": 9.99, "period": "month",
         "apple": { "productId": "romu_monthly" },
         "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" }
       },
@@ -188,7 +188,7 @@ Romù Premium is sold only through the App Store and Google Play. The backend:
         "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
         "apple": { "productId": "romu_yearly" },
         "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
-        "pricePerMonth": 5, "savePercent": 58
+        "pricePerMonth": 5, "savePercent": 50
       }
     ],
     "appAccountToken": "e87725e1-1caf-4574-a28d-a955e4a5918c"
@@ -226,7 +226,7 @@ Unknown fields are rejected (400).
       "renewsAt": "2026-12-05T08:00:00.000Z", "endsAt": null,
       "trialEndsAt": "2026-12-05T08:00:00.000Z",
       "trial": { "day": 2, "days": 7, "endsAt": "2026-12-05T08:00:00.000Z" },
-      "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },
+      "price": { "amountCents": 999, "currency": "EUR", "period": "month" },
       "environment": "production",
       "manageUrl": "https://apps.apple.com/account/subscriptions"
     }
@@ -304,7 +304,7 @@ Returns the **live** subscription, otherwise the **most recent** one (so the scr
       "startedAt": "2026-11-28T08:00:00.000Z", "currentPeriodEnd": "2026-12-24T06:55:14.017Z",
       "renewsAt": "2026-12-24T06:55:14.017Z", "endsAt": null,
       "trialEndsAt": "2026-12-05T08:00:00.000Z", "trial": null,
-      "price": { "amountCents": 1199, "currency": "EUR", "period": "month" },
+      "price": { "amountCents": 999, "currency": "EUR", "period": "month" },
       "environment": "production",
       "manageUrl": "https://apps.apple.com/account/subscriptions"
     }
@@ -327,7 +327,7 @@ Returns the **live** subscription, otherwise the **most recent** one (so the scr
 | `endsAt` | "Cancels 4 Jan" / "Ended …": set when it won't renew or has ended, else `null` |
 | `trialEndsAt` | when the free trial ends / ended (`null` if there was no trial) |
 | `trial` | `{ day, days, endsAt }` only while `status = trial` ("Day 2 of 7", counted in the user's timezone), else `null` |
-| `price` | `{ amountCents, currency, period }`: the last charge, else the list price (EUR 11.99 = `1199`) |
+| `price` | `{ amountCents, currency, period }`: the last charge, else the list price (EUR 9.99 = `999`) |
 | `environment` | `production` / `sandbox` (TestFlight, sandbox and license-tester purchases) |
 | `manageUrl` | open for "Manage in App Store" / Google Play subscription page |
 
@@ -692,13 +692,13 @@ What the dashboard needs versus what exists today:
   "data": {
     "currency": "EUR", "trialDays": 7, "editable": false,
     "plans": [
-      { "plan": "monthly", "productId": "romu_monthly", "price": 11.99, "period": "month",
+      { "plan": "monthly", "productId": "romu_monthly", "price": 9.99, "period": "month",
         "apple": { "productId": "romu_monthly" },
         "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" } },
       { "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
         "apple": { "productId": "romu_yearly" },
         "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
-        "pricePerMonth": 5, "savePercent": 58 }
+        "pricePerMonth": 5, "savePercent": 50 }
     ]
   }
 }

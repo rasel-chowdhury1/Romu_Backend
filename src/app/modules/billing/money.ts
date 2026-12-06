@@ -1,8 +1,8 @@
 import config from '../../config';
 import { ALPHA3_TO_ALPHA2 } from './countryCodes';
 
-// Amounts are stored in the currency's minor unit ("cents"): EUR 11.99 =
-// 1199, JPY 1200 = 1200 (no decimals).
+// Amounts are stored in the currency's minor unit ("cents"): EUR 9.99 =
+// 999, JPY 1200 = 1200 (no decimals).
 export const minorUnitDigits = (currency: string) => {
   try {
     return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
@@ -11,7 +11,7 @@ export const minorUnitDigits = (currency: string) => {
   }
 };
 
-// Apple transaction prices are in milliunits (11.99 = 11990).
+// Apple transaction prices are in milliunits (9.99 = 9990).
 export const appleMilliunitsToMinor = (milliunits: number, currency: string) =>
   Math.round((milliunits * 10 ** minorUnitDigits(currency)) / 1000);
 

@@ -66,7 +66,7 @@ StoreKit 1 receipts (`verifyReceipt`) are **not** supported.
 
      | Product ID | Duration | Price |
      |---|---|---|
-     | `romu_monthly` | 1 month | €11.99 (SPEC §10: price still to confirm) |
+     | `romu_monthly` | 1 month | €9.99 (owner default; client may change it) |
      | `romu_yearly` | 1 year | €59.99 |
    - On each: **Introductory Offer → Free → 7 days**, for new subscribers.
    - Turn on **Billing Grace Period** (Subscriptions → Billing Grace Period), so a failed renewal keeps access while Apple retries (`grace_period`).
@@ -84,7 +84,7 @@ StoreKit 1 receipts (`verifyReceipt`) are **not** supported.
 
    | Subscription (product ID) | Base plan ID | Base plan | Offer ID | Offer |
    |---|---|---|---|---|
-   | `romu_monthly` | `monthly` | auto-renewing, billing period 1 month, €11.99 | `free-trial-7d` | new customer acquisition, eligibility "Never had this subscription", phase: **Free trial, 7 days** |
+   | `romu_monthly` | `monthly` | auto-renewing, billing period 1 month, €9.99 | `free-trial-7d` | new customer acquisition, eligibility "Never had this subscription", phase: **Free trial, 7 days** |
    | `romu_yearly` | `yearly` | auto-renewing, billing period 1 year, €59.99 | `free-trial-7d` | same |
 
    Activate both base plans and both offers. On each base plan, turn on the grace period (e.g. 7 days) and account hold. Account hold maps to `expired`, meaning no access.
