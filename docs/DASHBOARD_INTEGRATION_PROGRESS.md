@@ -4,7 +4,7 @@ Tracks [DASHBOARD_INTEGRATION_PLAN.md](DASHBOARD_INTEGRATION_PLAN.md). Update th
 
 **Legend:** ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked · ➖ out of scope
 
-**Current status (2026-12-06):** decisions B1–B9 approved. Phase 0 done except prod `STUDIO_URL`: `raseldev`/`romu` is the **development** DB, and the dev bcrypt migration is done and verified (2026-12-02). BE-8b/BE-8e production check and migration are not needed (no existing users; the production DB starts fresh with bcrypt); see the production launch note under Phase 0. **Phase 1 done and signed off by the owner after a browser click-through (2026-12-05).** **Phase 2 started:** Categories list/create/edit (C1, C3, C4) done and signed off (2026-12-05); category icons (C5, C6) done and signed off (dashboard `7e5ed8d`); delete / move-and-delete (C7, C8) done and signed off (dashboard `dbf28f1`), so Categories is complete. The practice list (P1) is done and signed off (dashboard `dd1b663`). Bulk actions (P6) are done and signed off (dashboard `589dde5`); Meditation edit + create (P2–P5) is done and signed off (dashboard `5e01f79`); audio + cover upload (P7/P8) are done and signed off (dashboard `a582507`, backend temp-upload fix `ff858dd`); Breathing edit + create (P2–P5) and icon upload (P9) are done and signed off (dashboard `2a495b5`); Overview library counts + Recently updated (interim, B7) are done and signed off (dashboard `9c7139e`). **Phase 2 is complete (2026-12-05).** **Phase 3:** Users U1/U2 done and signed off (dashboard `6103004`, backend `44cf5d2`, `d46a561`, 2026-12-05). Settings plans S4 done and signed off (dashboard `c3623b7`). **Phase 3 is complete (2026-12-05).** **Phase 4 planned and approved (2026-12-06):** order and decisions D1–D5 under Phase 4 / Decisions; step 1 (M7 + greeting) done and signed off (2026-12-06); step 2 (M1 users block + Overview Users card) done and signed off (2026-12-06); step 3 (M2 audit-log read + Recently updated activity text) done and signed off (2026-12-06); step 4 (`seed:test-billing`) done and signed off (2026-12-06): the dev DB now holds the TEST billing data (15 subscriptions, 26 payments; remove with `npm run seed:test-billing:clean`), and step 1's D5 delete warning is checked. **Step 5 (M3) done and signed off (2026-12-06):** 5a backend (`0f400c9`) + 5b dashboard (`48c4d6c`, Users page + Overview trial/subscribed footer), owner browser check passed against the expected dev numbers under step 5a; B4 closed. **Step 6 (M6a) done and signed off (2026-12-06).** **Step 7a (M5 earnings summary + Earnings cards / month picker + Overview Earnings card) done and signed off (2026-12-06):** backend `8a3d222`, dashboard `d61bf60`; owner browser check passed (details under Phase 4). Step 7b (M4 payments list + M6b payments CSV) is next, in its own session. **Owner defaults (2026-12-06; the client hasn't replied — owner default, client may change later):** (1) monthly price **€9.99** (yearly €59.99 = €5.00/month, SAVE 50%, 7-day trial; SPEC §10 updated); (2) audio upload limit stays **200 MB**; (3) blocked-user password login keeps **"User not found"**. **App Store Connect and Google Play Console prices must be set to match the backend config (`SUBSCRIPTION_PLAN_CONFIG`).** The dev DB also holds 25 TEST users from `npm run seed:test-users` (kept for now; remove with `npm run seed:test-users:clean`). The dev DB holds the TEST practices from `npm run seed:test-practices`; the owner will remove them with `npm run seed:test-practices:clean`. Backend jest runs again (358/358) since the vc_redist install. **Commits (dashboard, not pushed):** Phase 1 + template cleanup = `927f329` (config/proxy), `93f976e` (API client + auth provider/gate), `6d95f2f` (template removal), `df1dd12` (auth pages, sidebar, settings), all 2026-12-05; Categories = `a748862`. Backend Phase 0 is in `8d4aed6`.
+**Current status (2026-12-06):** decisions B1–B9 approved. Phase 0 done except prod `STUDIO_URL`: `raseldev`/`romu` is the **development** DB, and the dev bcrypt migration is done and verified (2026-12-02). BE-8b/BE-8e production check and migration are not needed (no existing users; the production DB starts fresh with bcrypt); see the production launch note under Phase 0. **Phase 1 done and signed off by the owner after a browser click-through (2026-12-05).** **Phase 2 started:** Categories list/create/edit (C1, C3, C4) done and signed off (2026-12-05); category icons (C5, C6) done and signed off (dashboard `7e5ed8d`); delete / move-and-delete (C7, C8) done and signed off (dashboard `dbf28f1`), so Categories is complete. The practice list (P1) is done and signed off (dashboard `dd1b663`). Bulk actions (P6) are done and signed off (dashboard `589dde5`); Meditation edit + create (P2–P5) is done and signed off (dashboard `5e01f79`); audio + cover upload (P7/P8) are done and signed off (dashboard `a582507`, backend temp-upload fix `ff858dd`); Breathing edit + create (P2–P5) and icon upload (P9) are done and signed off (dashboard `2a495b5`); Overview library counts + Recently updated (interim, B7) are done and signed off (dashboard `9c7139e`). **Phase 2 is complete (2026-12-05).** **Phase 3:** Users U1/U2 done and signed off (dashboard `6103004`, backend `44cf5d2`, `d46a561`, 2026-12-05). Settings plans S4 done and signed off (dashboard `c3623b7`). **Phase 3 is complete (2026-12-05).** **Phase 4 planned and approved (2026-12-06):** order and decisions D1–D5 under Phase 4 / Decisions; step 1 (M7 + greeting) done and signed off (2026-12-06); step 2 (M1 users block + Overview Users card) done and signed off (2026-12-06); step 3 (M2 audit-log read + Recently updated activity text) done and signed off (2026-12-06); step 4 (`seed:test-billing`) done and signed off (2026-12-06): the dev DB now holds the TEST billing data (15 subscriptions, 26 payments; remove with `npm run seed:test-billing:clean`), and step 1's D5 delete warning is checked. **Step 5 (M3) done and signed off (2026-12-06):** 5a backend (`0f400c9`) + 5b dashboard (`48c4d6c`, Users page + Overview trial/subscribed footer), owner browser check passed against the expected dev numbers under step 5a; B4 closed. **Step 6 (M6a) done and signed off (2026-12-06).** **Step 7a (M5 earnings summary + Earnings cards / month picker + Overview Earnings card) done and signed off (2026-12-06):** backend `8a3d222`, dashboard `d61bf60`; owner browser check passed (details under Phase 4). **Step 7b (M4 payments list + M6b payments CSV) built (2026-12-06):** backend `9d5acde`, dashboard `d8bc6f5`; waiting for the owner's browser check (details under Phase 4). **Owner defaults (2026-12-06; the client hasn't replied — owner default, client may change later):** (1) monthly price **€9.99** (yearly €59.99 = €5.00/month, SAVE 50%, 7-day trial; SPEC §10 updated); (2) audio upload limit stays **200 MB**; (3) blocked-user password login keeps **"User not found"**. **App Store Connect and Google Play Console prices must be set to match the backend config (`SUBSCRIPTION_PLAN_CONFIG`).** The dev DB also holds 25 TEST users from `npm run seed:test-users` (kept for now; remove with `npm run seed:test-users:clean`). The dev DB holds the TEST practices from `npm run seed:test-practices`; the owner will remove them with `npm run seed:test-practices:clean`. Backend jest runs again (358/358) since the vc_redist install. **Commits (dashboard, not pushed):** Phase 1 + template cleanup = `927f329` (config/proxy), `93f976e` (API client + auth provider/gate), `6d95f2f` (template removal), `df1dd12` (auth pages, sidebar, settings), all 2026-12-05; Categories = `a748862`. Backend Phase 0 is in `8d4aed6`.
 
 
 **Deployment note (audio uploads, P7):** the reverse proxy in front of the Studio and API (Nginx/Caddy) must allow request bodies of **~210 MB** (Nginx `client_max_body_size 210m;`, Caddy `request_body { max_size 210MB }`) and **10-minute** read/send timeouts (Nginx `proxy_read_timeout` / `proxy_send_timeout` / `client_body_timeout 600s`; Caddy `reverse_proxy` transport `read_timeout`/`write_timeout 10m`), matching `next.config.ts` (`proxyClientMaxBodySize` 210mb, `proxyTimeout` 10 min). Consider `proxy_request_buffering off` in Nginx so the body streams instead of being spooled. **Uploads must still finish within 5 minutes:** Node's default `requestTimeout` (300 s) on the Next and backend servers ends a slower transfer with 408 (~5.5 Mbit/s upstream for 200 MB). For larger or slower uploads, see plan §2.1 options B/C. **Proxy upload settings verified on Next 16.5.0 (2026-12-06):** owner re-test through the dashboard proxy passed: a 60 MB MP3 at full speed and a throttled upload taking over 30 s both succeeded, and the duration showed ~66 min.
@@ -103,11 +103,11 @@ All approved by the owner on 2026-12-01.
 |---|---|---|
 | M3 users + subscription, counts, detail | ✅ 2026-12-06 (step 5a, `0f400c9`; checked live in 5b) | ✅ 2026-12-06 (step 5b, `48c4d6c`; owner signed off) |
 | M7 admin delete user (+ `GET /admin/users/:id`, greeting) | ✅ 2026-12-06 | ✅ 2026-12-06 (owner signed off; D5 warning checked with the step 4 data, 2026-12-06) |
-| M4 payments list | ⬜ | ⬜ |
+| M4 payments list | ✅ 2026-12-06 (step 7b, `9d5acde`; owner only) | 🟨 2026-12-06 built (step 7b, `d8bc6f5`): Earnings payments table; browser check pending |
 | M5 earnings summary | ✅ 2026-12-06 (step 7a, `8a3d222`; owner only) | ✅ 2026-12-06 (step 7a, `d61bf60`; owner signed off): Earnings cards, month picker, other currencies |
 | M1 overview stats | ✅ users block ✅ 2026-12-06; trial/subscribed ✅ 2026-12-06 (step 5a); earnings ✅ 2026-12-06 (step 7a, owner only) | ✅ Users card ✅ 2026-12-06 (owner signed off); trial/subscribed footer ✅ 2026-12-06 (step 5b, owner signed off); Earnings card ✅ 2026-12-06 (step 7a, owner signed off) |
 | M2 audit-log read | ✅ 2026-12-06 | ✅ 2026-12-06 (owner signed off) |
-| M6 CSV export (users, payments) | 🟨 M6a users ✅ 2026-12-06 (step 6, 75af6c7); M6b payments with M4 | 🟨 M6a Users Export ✅ 2026-12-06 (step 6, 41bc171; owner signed off); M6b with the Earnings page |
+| M6 CSV export (users, payments) | ✅ M6a users ✅ 2026-12-06 (step 6, 75af6c7); M6b payments ✅ 2026-12-06 (step 7b, `9d5acde`) | 🟨 M6a Users Export ✅ 2026-12-06 (step 6, 41bc171; owner signed off); M6b Earnings Export built 2026-12-06 (step 7b, `d8bc6f5`; browser check pending) |
 
 **Order (approved 2026-12-06), one screen per session; decisions D1–D5 above:**
 1. M7 delete user + admin name in the Overview greeting
@@ -255,7 +255,7 @@ jest **480/480**, typecheck, lint clean. API.md B2/B5 + "Missing APIs", BILLING.
 | Nov 2026 | 7 (5 · 2) | €109.94 (€119.93 − €9.99, "after refunds") | €16.50 | €93.44 | **−€9.99** (1 refund) | ↓ 8.3% vs Oct; payments → 0 |
 | Dec 2026 (so far) | 3 (2 · 1) | €79.97 | €12.00 | €67.97 | €0.00 | ↑ 166.9% vs Nov 1–6 (Nov 1–6 = €25.47) |
 
-1. **Other currencies:** Oct and Dec GBP £8.99 / £1.35 / £7.64, 1 renewal. Nov adds PLN 249.99 / PLN 37.50 / PLN 212.49 (1 new). They are never in the € cards.
+1. **Other currencies:** GBP £8.99 / £1.35 / £7.64 in Oct (1 new), Nov and Dec (1 renewal each). Nov adds PLN 249.99 / PLN 37.50 / PLN 212.49 (1 new). They are never in the € cards.
 2. **Sandbox** (#14: Nov, Dec) appears nowhere.
 3. **Picker:** September 2026 → December 2026 (so far). `?month=2026-13` or a future month falls back to the current month, and `?month=<current>` is dropped.
 4. **Overview:**
@@ -268,7 +268,80 @@ jest **480/480**, typecheck, lint clean. API.md B2/B5 + "Missing APIs", BILLING.
 
 The December chip depends on the check day: on a later day it compares with more days of November (Nov 1–7, …). The dev DB gets no store notifications, so no new payments appear.
 
-**Next:** step 7b (M4 payments list + M6b payments CSV, `{ environment, occurredAt }` index) in its own session.
+**Step 7b — M4 payments list + M6b payments CSV + `{ environment, occurredAt }` index (2026-12-06): 🟨 built, tests pass; waiting for the owner's browser check.** Backend `9d5acde`, dashboard `d8bc6f5` (not pushed). Plan approved by the owner first. **Owner answer:** export audit entries store **only `search: true`, never the search term**, for M6b **and M6a** (M6a changed and its test updated; older M6a entries keep their `searchTerm`).
+
+**Backend:**
+- **Index:** `payments { environment: 1, occurredAt: 1 }` (list, CSV and the M5 aggregations; `explain` test). SCHEMA.md updated.
+- **New module `adminPayments`:**
+  - `GET /admin/payments`: `adminAuth('owner')`, read only, not audited.
+  - Strict query (unknown, repeated or operator params → 400): `searchTerm` (≤ 100, case-insensitive contains on `customerEmail`, regex-escaped), `store`, `type`, `month` (7a rules), `page`, `limit` 1–100 (default 20).
+  - Production only, newest first. `meta { page, limit, total, totalPage }`.
+- **Allow-listed rows** `{ id, occurredAt, type, plan, store, currency, country, gross/storeFee/netCents (own currency, refunds negative), customer { userId, email, name, deleted } }`:
+  - `email` = `customerEmail` from purchase time; `name` = the live user's.
+  - `deleted: true` when the account is gone (the delete cascade nulls `userId` and keeps the row) or was never known.
+  - Never `storeTransactionId` / `subscriptionId`.
+  - `buildPaymentQuery` is shared by the list and the CSV.
+- **`GET /admin/payments/export.csv` (M6b):** `exportLimiter` → owner → strict (no page/limit).
+  - Streamed like M6a (cursor with backpressure, abort, mid-stream destroy), BOM, formula escaping.
+  - `romu-payments-YYYY-MM.csv` (or `-YYYY-MM-DD` without a month).
+  - Columns: Payment ID, Date (UTC), Type, Plan, Store, Currency, Gross, Est. store fee, Est. net (decimals in the currency's digits, refunds `-9.99`), Country, Customer email, Customer name, Deleted user.
+  - **Audit** fail closed: `payments_exported`, `entityName: 'Payments'`, `changes { filters { month?, store?, type?, search?: true }, rowCount, completed }`. The feed reads "Amanda exported 10 payments".
+- **CSV test helpers** (`raw`, `parseCsv`) moved to `tests/helpers/csv.ts`.
+
+**Tests:** new `tests/admin/adminPayments.test.ts` (15):
+- order, allow-list and currencies
+- every filter alone and combined, UTC edges, regex escaping
+- deleted / unknown customers; paging; index plan
+- HTTP: owner 200, 15 rejected queries, editor 403 / 401 on both routes with nothing audited
+- CSV: headers, BOM, escaping, decimals, list parity for 5 filters, dated name, audit with `search: true` and no email, feed text, fail closed, 5 rejected queries
+- the step 4 seed (table below)
+
+M6a audit test updated, models index test updated. jest **495/495**, typecheck, lint clean. API.md B2 (M4, M6b), B3 (M6a audit), audit actions, "Missing APIs"; SCHEMA.md; inventory M4/M6.
+
+**Dashboard:**
+- `paymentsApi.list/exportCsv` (shared `filterParams`), `AdminPayment*` types, `AuditEntityType` + `"export"`.
+- New `components/romu/payments-table.tsx`; `lib/romu-data.ts` (the mock) removed.
+- **URL state** `?month=&q=&store=&type=&page=` (sanitized, defaults omitted). The month picker filters the cards and the table and resets the page.
+- **Table:**
+  - debounced customer-email search; "All stores / App Store / Google Play" and "All types / New / Renewal / Refund" dropdowns; Clear filters
+  - rows: initials, name (or email) with the email under it; grey **"Deleted user"** chip; "Unknown customer"
+  - UTC date (full time on hover), plan, store, type badge
+  - amount in its own currency, refunds red and negative, est. fee/net on hover
+  - footer "Showing 1–20 of N payments", pagination, "Est. net for {Month} €X EUR only" (from M5)
+  - skeleton rows, empty states, table error + Retry
+- **Export CSV** is live: the month + the table's filters, spinner "Exporting…", `romu-payments-YYYY-MM.csv`, toast, error toast, aborted on unmount.
+- tsc, `next build`, lint unchanged (7 existing).
+
+**Browser check (restart the dev API first).** The step 4 seed from 2026-12-06 gives 24 production rows (26 − 2 sandbox):
+
+| Month | Rows | New · Renewal · Refund | App Store · Google Play | Other currencies |
+|---|---|---|---|---|
+| Sep 2026 | 2 | 2 · 0 · 0 | 2 · 0 | none |
+| Oct 2026 | 8 | 6 · 2 · 0 | 6 · 2 | GBP £8.99 (new) |
+| Nov 2026 | 10 | 3 · 6 · 1 | 6 · 4 | PLN 249.99 (new), GBP £8.99 (renewal) |
+| Dec 2026 | 4 | 1 · 3 · 0 | 2 · 2 | GBP £8.99 (renewal) |
+
+1. **Nov:**
+   - Refund → 1 row, −€9.99 in red (#13).
+   - New → 3 (2 EUR + PLN).
+   - Google Play → 4.
+2. **Search:**
+   - `test.user16` → only its GBP rows (Oct, Nov, Dec as the month changes).
+   - `TEST.USER13` → #13's new charge + refund in Nov.
+   - `test.user14` → nothing (sandbox).
+3. **Paging:** the seed has at most 10 rows a month, so paging is covered by Jest. `?page=5` falls back to the last page.
+4. **URL:** filters, month and page survive a reload and back/forward. `?store=x`, `?type=foo` and `?page=0` are cleaned up.
+5. **Export:**
+   - Nov → `romu-payments-2026-11.csv`, 10 rows, refund `-9.99`, GBP/PLN in their own currency, opens correctly in Excel.
+   - With filters → only those rows.
+   - Mongo `audit_logs`: one `payments_exported` entry per export, with `search: true` (no term) when searching.
+6. **Users export:** a search export now audits `search: true`.
+7. **Deleted user** (optional, changes dev data): delete #12 on the Users page → its 2 payments still list with its email and "Deleted user". `npm run seed:test-users` recreates #12 without payments.
+8. **Errors:**
+   - API stopped → table error + Retry, export error toast.
+   - Editor → 403 covered by tests.
+
+**Next:** the owner's browser check of step 7b. Then Phase 4 is complete; Phase 5 (legal editor B9) is the remaining deferred item.
 
 ## Phase 5: Deferred
 
