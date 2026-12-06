@@ -211,7 +211,8 @@ const updateUserStatus = async (
         entityType: 'user',
         entityId: user._id,
         action: status === USER_STATUS.BLOCKED ? AUDIT_ACTION.USER_BLOCKED : AUDIT_ACTION.USER_UNBLOCKED,
-        changes: { status: { from: before, to: status } },
+        // name: display-name snapshot (D4), never the email
+        changes: { status: { from: before, to: status }, name: user.name ?? null },
       },
       session,
     )
@@ -234,12 +235,13 @@ const setOnboardingGoal = async (userId: string, goal: OnboardingGoal) => {
 
 // ⚛ Hard delete (SPEC: GDPR). Removes everything that belongs to the user;
 // subscriptions and payments are kept with userId = null (tax records).
-// Used by DELETE /users/me and the unverified-user cleanup job.
-// With onlyIfUnverified, a user who verified in the meantime is skipped
-// (returns false) instead of deleted.
+// Used by DELETE /users/me, DELETE /admin/users/:id and the unverified-user
+// cleanup job. With onlyIfUnverified, a user who verified in the meantime is
+// skipped (returns false) instead of deleted. With adminId (Studio delete),
+// a user_deleted audit entry commits with the delete.
 const deleteAccount = async (
   userId: string | Types.ObjectId,
-  { onlyIfUnverified = false }: { onlyIfUnverified?: boolean } = {},
+  { onlyIfUnverified = false, adminId }: { onlyIfUnverified?: boolean; adminId?: string } = {},
 ) => {
   let deleted = false
 
@@ -263,6 +265,19 @@ const deleteAccount = async (
     await AuthSession.deleteMany(byUser, opts)
     await Subscription.updateMany(byUser, { userId: null }, opts)
     await Payment.updateMany(byUser, { userId: null }, opts)
+    if (adminId) {
+      // name: display-name snapshot (D4), never the email
+      await auditLogService.record(
+        adminId,
+        {
+          entityType: 'user',
+          entityId: user._id,
+          action: AUDIT_ACTION.USER_DELETED,
+          changes: { name: user.name ?? null },
+        },
+        session,
+      )
+    }
     await User.deleteOne({ _id: user._id }, opts)
 
     deleted = true

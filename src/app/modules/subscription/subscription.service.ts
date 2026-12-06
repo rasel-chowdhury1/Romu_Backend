@@ -26,6 +26,13 @@ const liveFilter = (userId: Id, now = new Date()) => ({
 
 const isPremium = async (userId: Id, now = new Date()) => Boolean(await Subscription.exists(liveFilter(userId, now)));
 
+// Studio (decision D2): admin views ignore sandbox purchases. The live
+// production subscription that ends last, or null.
+const getLiveProduction = (userId: Id, now = new Date()) =>
+  Subscription.findOne({ ...liveFilter(userId, now), environment: 'production' })
+    .sort({ currentPeriodEnd: -1 })
+    .lean();
+
 // Where the user changes or cancels (we can't do it in-app).
 const manageUrl = (sub: Pick<TSubscription, 'store' | 'productId'>) =>
   sub.store === 'apple'
@@ -125,4 +132,6 @@ export const subscriptionService = {
   isPremium,
   getActiveSummary,
   getLatestSummary,
+  getLiveProduction,
+  manageUrl,
 };

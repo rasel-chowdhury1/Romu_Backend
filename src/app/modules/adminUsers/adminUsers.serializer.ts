@@ -1,6 +1,8 @@
 import { toPublicMediaUrl } from '../../storage';
 import { TUser } from '../user/user.interface';
 import { effectiveCurrentStreak } from '../practiceSession/streak';
+import { TSubscription } from '../subscription/subscription.interface';
+import { subscriptionService } from '../subscription/subscription.service';
 
 // One row of the Studio Users table. An allow-list: never add password,
 // appAccountToken, socialAccounts or notificationPreferences here.
@@ -48,3 +50,25 @@ export const toAdminUserRow = (u: UserRowDoc, now = new Date()) => ({
     totalSeconds: u.stats?.totalSeconds ?? 0,
   },
 });
+
+type SubscriptionDoc = Pick<
+  TSubscription,
+  'store' | 'plan' | 'status' | 'autoRenew' | 'currentPeriodEnd' | 'trialEndsAt' | 'productId'
+>;
+
+// The user's live production subscription (D2: sandbox is never shown here).
+// renewsAt is set only while auto-renew is on: deleting the account doesn't
+// cancel it, so the Studio warns before a delete (D5).
+export const toAdminUserSubscription = (sub: SubscriptionDoc | null) =>
+  sub
+    ? {
+        store: sub.store,
+        plan: sub.plan,
+        status: sub.status,
+        autoRenew: sub.autoRenew,
+        renewsAt: sub.autoRenew ? sub.currentPeriodEnd : null,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        trialEndsAt: sub.trialEndsAt ?? null,
+        manageUrl: subscriptionService.manageUrl(sub),
+      }
+    : null;

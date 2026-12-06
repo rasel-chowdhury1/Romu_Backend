@@ -769,7 +769,7 @@ Each row is an allow-list (`adminUsers.serializer.ts`): exactly the fields below
 
 `country`, `onboardingGoal`, `emailVerifiedAt`, `blockedAt`, `lastActiveAt` and `avatarUrl` are `null` when not set. `stats.currentStreak` is the effective streak (0 once a day was missed in the user's timezone), as in the app.
 
-Plans, subscription status, renewal dates and CSV export for this page are **pending** (B2).
+Plans, subscription status, renewal dates, counts and CSV export for the list are **pending** (M3, M6).
 
 ### `PATCH /admin/users/:id/status`
 
@@ -777,7 +777,34 @@ Plans, subscription status, renewal dates and CSV export for this page are **pen
 - **Body:** `{ "status": "blocked" | "active" }`.
 - **Status codes:** 200, 400 (bad id or status), 401, 404.
 - **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "status": "blocked", "blockedAt": "2026-11-29T06:55:14.482Z" } }`.
-- **Effect:** blocking revokes all of the user's sessions at once; the store subscription keeps running. Each real change is audited (`user_blocked` / `user_unblocked`).
+- **Effect:** blocking revokes all of the user's sessions at once; the store subscription keeps running. Each real change is audited (`user_blocked` / `user_unblocked`, with `changes: { status: { from, to }, name }`, where `name` is the display-name snapshot and never the email).
+
+### `GET /admin/users/:id`
+
+- **Auth:** admin.
+- **Status codes:** 200, 400 (bad id), 401, 404.
+- **Response:** the same allow-listed row as the list, plus `subscription`: the user's **live production** subscription (status trial/active/cancelled/grace_period with `currentPeriodEnd` in the future; the latest-ending one), or `null`. Sandbox subscriptions are never returned here (decision D2). `renewsAt` is set only while `autoRenew` is on. M3 will add the subscription history, first payment, favourites count and last device.
+
+```json
+{
+  "data": {
+    "id": "6b0bcc527a69c88560356107", "name": "Jonas", "email": "jonas@example.com", "…": "row fields",
+    "subscription": {
+      "store": "apple", "plan": "yearly", "status": "active", "autoRenew": true,
+      "renewsAt": "2027-01-05T08:00:00.000Z", "currentPeriodEnd": "2027-01-05T08:00:00.000Z",
+      "trialEndsAt": null, "manageUrl": "https://apps.apple.com/account/subscriptions"
+    }
+  }
+}
+```
+
+### `DELETE /admin/users/:id` (M7)
+
+- **Auth:** admin.
+- **Status codes:** 200, 400 (bad id), 401, 404 (unknown or already deleted).
+- **Effect:** the same hard-delete cascade as `DELETE /users/me` (`userService.deleteAccount`, one transaction): favourites, practice sessions, verification codes, devices and auth sessions are deleted, so the user is signed out at once. Subscriptions and payments are kept with `userId: null`, and the avatar file is removed after the commit. Audited in the same transaction as `user_deleted` with `changes: { name }` (no email). Can't be undone.
+- **Store subscription:** **not cancelled** (only the user can, in the App Store / Google Play). Deleting is allowed anyway (decision D5). The response's `subscription` is the live production subscription read just before the delete (same shape as `GET /admin/users/:id`), or `null`. If `autoRenew` is true, the store keeps charging; the Studio warns about this before it confirms.
+- **Response:** `200 { "data": { "id": "6b0bcc527a69c88560356107", "subscription": null } }`.
 
 ## B4. Content and settings ✅
 

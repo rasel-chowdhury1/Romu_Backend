@@ -28,7 +28,12 @@ const updateStatusSchema = z.object({
   body: z.object({ status }).strict(),
 });
 
+const idSchema = z.object({
+  params: z.object({ id: objectIdSchema }),
+});
+
 export const adminUsersValidation = {
   listSchema,
+  idSchema,
   updateStatusSchema,
 };

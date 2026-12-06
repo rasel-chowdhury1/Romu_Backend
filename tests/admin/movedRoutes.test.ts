@@ -54,7 +54,9 @@ describe('admin users (/admin/users)', () => {
       ['user_blocked', 'user', String(user!._id), String(admin._id)],
       ['user_unblocked', 'user', String(user!._id), String(admin._id)],
     ]);
-    expect(logs[0].changes).toEqual({ status: { from: 'active', to: 'blocked' } });
+    // D4: display-name snapshot, never the email
+    expect(logs[0].changes).toEqual({ status: { from: 'active', to: 'blocked' }, name: 'Natasha' });
+    expect(JSON.stringify(logs)).not.toContain('natasha@example.com');
   });
 
   it('validates the id and status, 404 for unknown users', async () => {

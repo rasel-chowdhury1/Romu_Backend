@@ -29,7 +29,32 @@ const updateStatus = catchAsync(async (req, res) => {
   });
 });
 
+const getUser = catchAsync(async (req, res) => {
+  const data = await adminUsersService.getUser(req.params.id);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'User fetched successfully',
+    data,
+  });
+});
+
+// M7: hard delete. A still-renewing store subscription is returned, not cancelled.
+const deleteUser = catchAsync(async (req, res) => {
+  const data = await adminUsersService.deleteUser(req.params.id, req.admin.adminId);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: 'User deleted successfully',
+    data,
+  });
+});
+
 export const adminUsersController = {
   listUsers,
+  getUser,
   updateStatus,
+  deleteUser,
 };

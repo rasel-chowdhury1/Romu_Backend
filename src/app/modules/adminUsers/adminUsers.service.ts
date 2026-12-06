@@ -1,4 +1,8 @@
+import httpStatus from 'http-status';
+import AppError from '../../error/AppError';
 import { escapeRegex } from '../../utils/escapeRegex';
+import { userService } from '../user/user.service';
+import { subscriptionService } from '../subscription/subscription.service';
 import { User } from '../user/user.model';
 import { TUser } from '../user/user.interface';
 import { UserStatus } from '../user/user.constants';
@@ -7,7 +11,7 @@ import {
   ADMIN_USERS_DEFAULT_SORT,
   AdminUsersSort,
 } from './adminUsers.constants';
-import { ADMIN_USER_ROW_FIELDS, toAdminUserRow } from './adminUsers.serializer';
+import { ADMIN_USER_ROW_FIELDS, toAdminUserRow, toAdminUserSubscription } from './adminUsers.serializer';
 
 // The route validates the query (strict); validateRequest doesn't write
 // coerced values back, so numbers still arrive as strings here.
@@ -52,6 +56,26 @@ const listUsers = async (query: ListQuery, now = new Date()) => {
   };
 };
 
+// Users modal. M3 adds the subscription history, first payment, favourites
+// and device; for now: the row + the live production subscription.
+const getUser = async (id: string, now = new Date()) => {
+  const user = await User.findById(id).select(ADMIN_USER_ROW_FIELDS).lean<TUser>();
+  if (!user) throw new AppError(httpStatus.NOT_FOUND, 'User not found');
+  const sub = await subscriptionService.getLiveProduction(user._id, now);
+  return { ...toAdminUserRow(user, now), subscription: toAdminUserSubscription(sub) };
+};
+
+// M7. Hard delete through the account cascade, audited (D4 name snapshot).
+// The store subscription isn't cancelled (we can't): the response says
+// whether one is still renewing, as DELETE /users/me does (D5).
+const deleteUser = async (id: string, adminId: string, now = new Date()) => {
+  const sub = await subscriptionService.getLiveProduction(id, now);
+  await userService.deleteAccount(id, { adminId });
+  return { id, subscription: toAdminUserSubscription(sub) };
+};
+
 export const adminUsersService = {
   listUsers,
+  getUser,
+  deleteUser,
 };

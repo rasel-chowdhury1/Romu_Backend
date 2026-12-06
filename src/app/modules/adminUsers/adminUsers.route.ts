@@ -5,11 +5,13 @@ import { adminUsersController } from './adminUsers.controller';
 import { adminUsersValidation } from './adminUsers.validation';
 
 // Mounted at /admin/users (moved from /users/all and /users/update-status).
-// The full Users page (plans, stats, CSV) is a later phase.
+// Subscription columns, counts and CSV come with M3 / M6.
 export const adminUsersRoutes = Router();
 
 adminUsersRoutes
   .get('/', adminAuth(), validateRequest(adminUsersValidation.listSchema), adminUsersController.listUsers)
+  .get('/:id', adminAuth(), validateRequest(adminUsersValidation.idSchema), adminUsersController.getUser)
+  .delete('/:id', adminAuth(), validateRequest(adminUsersValidation.idSchema), adminUsersController.deleteUser)
   .patch(
     '/:id/status',
     adminAuth(),
