@@ -124,7 +124,7 @@ With CloudFront in front, use Origin Access Control instead of a public policy a
 
 ## Deployment
 
-The API ships as a Docker image (`Dockerfile`: Node 22, multi-stage, runs as the non-root `node` user, `node dist/server.js` as PID 1). It is configured only through environment variables, so the same image runs on a VPS (Docker / compose) or AWS (EC2, ECS/Fargate).
+The API ships as a Docker image (`Dockerfile`: Node 24, multi-stage, runs as the non-root `node` user, `node dist/server.js` as PID 1). It is configured only through environment variables, so the same image runs on a VPS (Docker / compose) or AWS (EC2, ECS/Fargate).
 
 ```bash
 docker build -t romu-api .

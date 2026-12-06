@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import config from '../config';
 
 type GeoLookup = (ip: string) => { city?: string } | null;
@@ -24,10 +25,18 @@ const load = (): GeoLookup | null => {
 export const normalizeIp = (ip?: string | null) =>
   ip ? (ip.startsWith('::ffff:') ? ip.slice(7) : ip) : null;
 
-// City for a public IP, or null (private ranges, unknown, disabled).
+// City for a public IP, or null (private ranges, unknown, invalid, disabled).
+// Only well-formed IPs reach geoip-lite (net.isIP is Node's strict parser),
+// so junk or oversized strings never hit its IPv6 parser; a lookup error
+// must not fail the admin sign-in.
 export const cityForIp = (ip?: string | null): string | null => {
   const clean = normalizeIp(ip);
-  if (!clean) return null;
+  if (!clean || clean.length > 45 || !isIP(clean)) return null;
   const geo = load();
-  return geo?.(clean)?.city || null;
+  if (!geo) return null;
+  try {
+    return geo(clean)?.city || null;
+  } catch {
+    return null;
+  }
 };

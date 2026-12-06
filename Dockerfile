@@ -2,7 +2,7 @@
 # .env.example and README "Deployment"); nothing here is host-specific.
 
 # ---- build: compile TypeScript ----
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -11,13 +11,13 @@ COPY src ./src
 RUN npm run build
 
 # ---- production dependencies only ----
-FROM node:22-bookworm-slim AS deps
+FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- runtime ----
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 # ffprobe reads uploaded audio (duration, codec, bitrate). Debian's build gets
 # security updates; the ffprobe-static npm binary is for local dev only.
 RUN apt-get update \
