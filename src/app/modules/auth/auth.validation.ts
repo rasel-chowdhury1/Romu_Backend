@@ -30,12 +30,6 @@ const forgetPasswordValidationSchemaByEmail = z.object({
   }),
 });
 
-const forgetPasswordValidationSchemaByNumber = z.object({
-  body: z.object({
-    phoneNumber: z.string(requiredError('phoneNumber is required!')),
-  }),
-});
-
 const otpMatchValidationSchema = z.object({
   body: z.object({
     otp: z.string(requiredError('Otp is required!')),
@@ -52,7 +46,6 @@ export const authValidation = {
   loginZodValidationSchema,
   socialSignInSchema,
   forgetPasswordValidationSchemaByEmail,
-  forgetPasswordValidationSchemaByNumber,
   otpMatchValidationSchema,
   resetPasswordValidationSchema,
 };

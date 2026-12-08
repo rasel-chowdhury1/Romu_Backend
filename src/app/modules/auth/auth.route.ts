@@ -42,13 +42,6 @@ authRoutes
     authControllers.forgotPassword,
   )
 
-  .post(
-    '/forgot-password-otpByNumber',
-    limiter.forgotPasswordLimiter,
-    validateRequest(authValidation.forgetPasswordValidationSchemaByNumber),
-    authControllers.forgotPassword,
-  )
-
   // Change password moved to PATCH /app/profile/password.
 
   .patch(

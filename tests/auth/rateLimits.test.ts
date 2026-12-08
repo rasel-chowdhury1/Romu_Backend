@@ -59,6 +59,16 @@ describe('rate limits (per IP, 15 min)', () => {
     expect(statuses[10]).toBe(429);
   });
 
+  // Runs after the test above: every code check shares one bucket per IP.
+  it('forgot password OTP match shares the OTP verify bucket (already used up)', async () => {
+    const res = await request(app)
+      .patch('/api/v1/auth/forgot-password-otp-match')
+      .set('Authorization', 'Bearer not-a-token')
+      .send({ otp: '123456' });
+    expect(res.status).toBe(429);
+    expect(res.body.message).toBe('Too many verification attempts. Please try again after 15 minutes.');
+  });
+
   it('OTP resend: 3 requests, then 429', async () => {
     const statuses = await hammer(4, () =>
       request(app).patch('/api/v1/otp/resend-otp').set('Authorization', 'Bearer not-a-token'),

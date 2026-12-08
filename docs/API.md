@@ -125,23 +125,24 @@ Auth: app user. Revokes this session (its access tokens stop working at once) an
 
 ### Forgot password (6-digit email code)
 
-Three steps. Each step returns a short-lived token for the next one; send it as `Authorization: Bearer <token>`. These tokens carry a `purpose` claim, so they are rejected on every other route. They expire after `OTP_TOKEN_EXPIRE_TIME`.
+Three steps. Each step returns a short-lived token for the next one; send it as `Authorization: Bearer <token>`. These tokens carry a `purpose` claim, so they are rejected on every other route. They expire after `OTP_TOKEN_EXPIRE_TIME`. Codes expire after `OTP_EXPIRE_TIME` minutes (10).
 
-1. **`POST /auth/forgot-password-otpByEmail`**: no auth. Body `{ "email": "natasha@example.com" }`. It emails a 6-digit code and returns `{ "forgetToken": "<jwt>" }` (`message: "An OTP sent to your email!"`).
-   - **400** `User not found`: the email is unknown, unverified, or the account is blocked.
+Token errors (steps 2, 3 and resend): **401** `Authorization token is missing` (no header); **403** `You are not authorized!` (expired or badly signed token); **400** `You are not authorised` (a valid token from another step, or an access token; on resend the message is `Token data is not valid`).
+
+1. **`POST /auth/forgot-password-otpByEmail`**: no auth. Body `{ "email": "natasha@example.com" }` (case-insensitive). It emails a 6-digit code and returns `{ "forgetToken": "<jwt>" }` (`message: "An OTP sent to your email!"`).
+   - **400** `User not found`: the email is unknown, unverified, or the account is blocked. No email is sent.
+   - **429** `Please wait 20 seconds before requesting a new code` if a code was sent less than 20 s ago.
    - Rate limit: 5 / 15 min per IP.
-   - Resend the code with `PATCH /otp/resend-otp`, using `Bearer <forgetToken>` (20 s cooldown; 3 / 15 min per IP).
+   - **Resend:** `PATCH /otp/resend-otp` with `Bearer <forgetToken>` → `200 "OTP Resent successfully"`. Same 20 s cooldown (429); 3 / 15 min per IP. The new code replaces the old one, and the `forgetToken` stays valid. The step-3 token is refused here (400 `Token data is not valid`).
 2. **`PATCH /auth/forgot-password-otp-match`**: auth `Bearer <forgetToken>`. Body `{ "otp": "123456" }`. Returns `{ "forgetOtpMatchToken": "<jwt>" }`.
-   - **400** `OTP did not match` or `Code expired. Please request a new one.`
-   - **429** `Too many attempts. Please request a new code.` after 5 wrong tries. Only the latest code is accepted.
-   - **400** `You are not authorised` for a missing or wrong-purpose token.
-   - Rate limit: 10 / 15 min per IP.
-3. **`PATCH /auth/forgot-password-reset`**: auth `Bearer <forgetOtpMatchToken>`. Body `{ "newPassword": "Secret123", "confirmPassword": "Secret123" }`. `newPassword` follows the sign-up rules: 8+ characters, a number and a capital letter.
-   - It consumes the code, so the token works once, then sets the password and **revokes every session** of the user. → `200 "Password reset successfully"`.
-   - **400** for any of: `Password does not match` (the two fields differ), `You are not authorised`, `OTP not verified` (the code was already used), `User not found` (blocked in the meantime).
-   - The user then signs in with `POST /auth/login`. No tokens are returned.
-
-`POST /auth/forgot-password-otpByNumber` is a legacy route: users have no phone numbers. The app must not use it.
+   - **400** `OTP did not match`. Only the latest code is accepted.
+   - **400** `Code expired. Please request a new one.`: the code expired or was already used for a reset.
+   - **429** `Too many attempts. Please request a new code.` after 5 wrong tries, even if the 6th is right.
+   - Rate limit: 10 / 15 min per IP, **one shared bucket** with every other code check (signup verify, email-change verify, Studio reset-password).
+3. **`PATCH /auth/forgot-password-reset`**: auth `Bearer <forgetOtpMatchToken>`. Body `{ "newPassword": "Secret123", "confirmPassword": "Secret123" }`. `newPassword` follows the sign-up rules: 8+ characters, a number and a capital letter (**400** validation error otherwise).
+   - It consumes the code, so the token works once, then sets the password and **revokes every session** of the user (old access tokens get 401 at once). → `200 "Password reset successfully"`, `data` = the user (no password, no tokens).
+   - **400** for any of: `Password does not match` (the two fields differ), `OTP not verified` (the code was already used), `User not found` (blocked in the meantime). The first and the last leave the code unused, so the user can retry with the same token.
+   - The user then signs in with `POST /auth/login` with the new password. The old password gets `400 Password does not match`.
 
 ---
 
@@ -1172,7 +1173,7 @@ Per 15 minutes:
 | Anonymous requests | 100 per IP |
 | Login and social sign-in (app and admin) | 10 per IP |
 | Signup and email-change requests | 10 per IP |
-| OTP verify (incl. email-change verify; also admin reset-password) | 10 per IP |
+| OTP verify, one shared bucket (signup verify, forgot-password OTP match, email-change verify, admin reset-password) | 10 per IP |
 | OTP resend | 3 per IP |
 | Forgot password (app and admin) | 5 per IP |
 | Contact form | 5 per IP |

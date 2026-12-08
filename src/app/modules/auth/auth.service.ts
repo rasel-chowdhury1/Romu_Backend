@@ -11,6 +11,7 @@ import {
 import { otpServices } from '../otp/otp.service';
 import { VERIFICATION_PURPOSE } from '../verificationCode/verificationCode.constants';
 import { User } from '../user/user.model';
+import { USER_STATUS } from '../user/user.constants';
 import { OTPVerifyAndCreateUserProps } from '../user/user.service';
 import { authSessionService } from '../authSession/authSession.service';
 import { TClientContext } from '../authSession/authSession.interface';
@@ -175,6 +176,13 @@ const resetPassword = async ({
 
   const { userId, codeId } = decodeData;
 
+  const user = await User.findOne({ _id: userId, status: USER_STATUS.ACTIVE }).select('+password');
+
+  if (!user) {
+    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
+  }
+
+  // Consume before saving: of two parallel resets with the same token, only one wins.
   const consumed = await otpServices.consumeCode({
     codeId,
     userId,
@@ -185,22 +193,14 @@ const resetPassword = async ({
     throw new AppError(httpStatus.BAD_REQUEST, 'OTP not verified');
   }
 
-  const hashedPassword = await hashSecret(newPassword);
-
-  const result = await User.findOneAndUpdate(
-    { _id: userId, status: 'active' },
-    { password: hashedPassword },
-    { new: true }
-  );
-
-  if (!result) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
-  }
+  // Plain password on the document: the model's pre-save hook hashes it.
+  user.password = newPassword;
+  await user.save({ validateModifiedOnly: true });
 
   // Whoever had the old password is signed out everywhere.
   await authSessionService.revokeAllSessions(userId);
 
-  return result;
+  return user;
 };
 
 // Change password: keeps the current session, signs out every other device.
