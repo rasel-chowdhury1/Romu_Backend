@@ -10,6 +10,11 @@ export const LEGAL_KEYS: Record<LegalType, SettingKey> = {
   privacy: "privacyPolicy",
   terms: "termsAndConditions",
 };
+// Document titles (public page, audit-log names).
+export const LEGAL_TITLES: Record<LegalType, Record<(typeof LANGUAGES)[number], string>> = {
+  privacy: { en: "Privacy policy", lt: "Privatumo politika" },
+  terms: { en: "Terms of use", lt: "Naudojimosi sąlygos" },
+};
 
 // Legal documents edited by the admin (SPEC §6 legal_documents, kept here).
 export interface ISettings extends Document {

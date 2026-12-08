@@ -10,6 +10,7 @@ import monitorAuth from './app/middleware/monitorAuth';
 import { logErrorHandler, logHttpRequests } from './app/utils/logger';
 import { limiter } from './app/utils/limiter';
 import config from './app/config';
+import { legalPageRoutes } from './app/modules/setting/legal.page';
 import mongoose from 'mongoose';
 
 const app: Application = express();
@@ -69,6 +70,9 @@ app.use(limiter.rootlimiter); // 👈 root limiter
 
 /* ---------- Routes ---------- */
 app.use('/api/v1', router);
+
+/* Public Terms / Privacy pages (store listing URLs), HTML */
+app.use('/legal', legalPageRoutes);
 
 /* Dashboard (HTML), behind HTTP Basic auth */
 app.get('/', monitorAuth, async (_req: Request, res: Response) => {

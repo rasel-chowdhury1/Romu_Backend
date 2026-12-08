@@ -99,7 +99,7 @@ describe('admin legal (/admin/legal/:type)', () => {
 });
 
 describe('old admin routes are gone', () => {
-  it('404 for /users/all, /users/update-status/:id and PUT /settings', async () => {
+  it('404 for /users/all, /users/update-status/:id and /settings', async () => {
     const userToken = await appToken();
     const auth = { Authorization: `Bearer ${userToken}` };
     const user = await User.findOne({ email: 'natasha@example.com' });
@@ -107,5 +107,9 @@ describe('old admin routes are gone', () => {
     await request(app).get('/api/v1/users/all').set(auth).expect(404);
     await request(app).patch(`/api/v1/users/update-status/${user!._id}`).set(auth).send({ status: 'blocked' }).expect(404);
     await request(app).put('/api/v1/settings').set(auth).send({ key: 'privacyPolicy', content: 'x' }).expect(404);
+    // The legacy public reads are gone too: /app/legal/:type and /legal/:type replace them.
+    for (const path of ['privacy', 'termAndConditions', 'cookiesPolicy', 'privacyPolicy']) {
+      await request(app).get(`/api/v1/settings/${path}`).expect(404);
+    }
   });
 });

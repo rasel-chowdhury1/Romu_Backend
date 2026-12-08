@@ -67,6 +67,10 @@ const entityOf = (log: AuditLogDoc, maps: LookupMaps) => {
   if (type === 'export') {
     return { type, id, name: `${nonEmpty(log.entityName) ?? 'Users'} export`, deleted: false, practiceType: null };
   }
+  // A Terms / Privacy document (B9): the snapshot names it, e.g. "Privacy policy (LT)".
+  if (type === 'legal') {
+    return { type, id, name: nonEmpty(log.entityName) ?? 'Legal document', deleted: false, practiceType: null };
+  }
   if (type === 'category') {
     const c = maps.categories.get(id);
     return { type, id, name: c?.name ?? snapshot ?? DELETED_ENTITY_LABEL.category, deleted: !c, practiceType: null };

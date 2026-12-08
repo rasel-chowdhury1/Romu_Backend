@@ -610,7 +610,8 @@ Summary (the completion screens):
 No sign-in. Language: `?lang=en|lt`, else `Accept-Language`, else English. If a translation doesn't exist yet, the English version is returned; `language` in the response says which one you got.
 
 - `GET /app/help` → `{ "language": "en", "title": "Help & support", "subtitle": "…", "faqs": [{ "id": "audio-stops-when-locked", "question": "…", "answer": "…" }], "contact": { "email": "hello@romu.app", "responseTime": "replies within one working day" } }`
-- `GET /app/legal/privacy`, `GET /app/legal/terms` → `{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. 404 until published (edited in the Studio).
+- `GET /app/legal/privacy`, `GET /app/legal/terms` → `{ "type": "privacy", "language": "en", "content": "…", "updatedAt": "…" }`. `content` is **Markdown**; `updatedAt` is the "Last updated" date to show. 404 until published (edited in the Studio).
+- **Public HTML pages** (outside `/api/v1`, for the App Store Connect / Google Play privacy and terms URLs and for browsers): `GET /legal/privacy`, `/legal/privacy/lt`, `/legal/terms`, `/legal/terms/lt`. English has no suffix (`/legal/privacy/en` is 404); `Accept-Language` is ignored, so the links are stable. Same content and English fallback as the JSON (a missing LT version shows the English text with a Lithuanian note). The page shows the title and "Last updated" / "Atnaujinta" date. The Markdown is rendered on the server with `marked`: raw HTML in the source is shown as text, images as their alt text, and the result goes through DOMPurify (headings, paragraphs, lists, emphasis, code, quotes, tables, links only to `https:` / `http:` / `mailto:`). Headers: a CSP with no scripts (`default-src 'none'; style-src 'unsafe-inline'`), `nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: public, max-age=300`. 404 is an HTML page (unknown type or language, or not published). The legacy `/api/v1/settings/*` reads are removed.
 
 ---
 
@@ -971,7 +972,7 @@ The CSV export of the same filtered list is `GET /admin/users/export.csv` (M6a, 
 
 | Param | Values | Notes |
 |---|---|---|
-| `entityType` | `practice` \| `category` \| `user` \| `export` | optional filter (`export` = Studio CSV exports, M6) |
+| `entityType` | `practice` \| `category` \| `user` \| `export` \| `legal` | optional filter (`export` = Studio CSV exports, M6; `legal` = Terms / Privacy, B9) |
 | `entityId` | comma-separated ObjectIds, 1–20 | optional filter; duplicates ignored |
 | `latest` | `true` \| `false` | `true` = only the newest entry of each entity; **needs `entityId`** |
 | `page` | 1–10 000 | default 1 |
@@ -1015,6 +1016,7 @@ Example: `GET /admin/audit-logs?entityType=practice&entityId=<id1>,<id2>&latest=
 | `recommended` / `unrecommended` | added it to Recommended / removed it from Recommended |
 | `deleted` | deleted it · deleted it and moved N sessions (category move-and-delete) |
 | `user_blocked` / `user_unblocked` / `user_deleted` | blocked / unblocked / deleted the account |
+| `legal_published` / `legal_updated` | published / updated (`entity.name` says which: "Privacy policy (LT)") |
 | anything else | made a change |
 
 ## B4. Content and settings ✅
@@ -1032,8 +1034,8 @@ Example: `GET /admin/audit-logs?entityType=practice&entityId=<id1>,<id2>&latest=
 
 `type` is `privacy` or `terms`.
 
-- `GET /admin/legal/:type?lang=en|lt` → `{ type, language, content, updatedAt }` for exactly that language (`content: null` if not written yet; no fallback).
-- `PUT /admin/legal/:type` `{ "content": "…markdown…", "language": "lt" }` (`language` defaults to `en`) → same shape. Live immediately at `GET /app/legal/:type`.
+- `GET /admin/legal/:type?lang=en|lt` (any admin) → `{ type, language, content, updatedAt, publicUrl }` for exactly that language (`content: null` if not written yet; no fallback). `publicUrl` is `{SERVER_URL}/legal/:type` (`/lt` appended for Lithuanian), or `null` when `SERVER_URL` isn't set.
+- `PUT /admin/legal/:type` `{ "content": "…markdown…", "language": "lt" }` (`language` defaults to `en`) → same shape, message "Document published". **Owner only** (editors 403, B9). **Direct publish**, no drafts: live immediately at `GET /app/legal/:type` and the public `/legal/:type` page. The content is cleaned first (CRLF → LF, control characters other than tab/newline removed, trimmed; empty after that → 400). Saving the same text again is a **no-op**: nothing is written, no audit entry, `updatedAt` ("Last updated") stays. Otherwise the document and its audit entry commit in one transaction: `entityType: 'legal'`, `entityId` = the document, `action: 'legal_published'` (first save of that document + language) or `'legal_updated'`, `entityName: "Privacy policy (LT)"` / `"Terms of use (EN)"`, `changes: { type, language, length: { from, to } }`. **The text is never stored in the audit log.**
 
 ### Meditation & Breathing (`/admin/practices`)
 
@@ -1122,6 +1124,8 @@ Every Studio write adds `audit_logs` entries (`adminId`, `entityType`, `entityId
 - `audio_uploaded`, `cover_replaced`, `icon_replaced`
 - `deleted`, `user_blocked` / `user_unblocked`, `user_deleted`
 - `users_exported` (`entityType: export`, M6a) and `payments_exported` (M6b): `changes = { filters, rowCount, completed }`, no data. A search is stored as `search: true`, never the term (since 2026-12-06; older `users_exported` entries may hold `searchTerm`)
+
+- `legal_published` / `legal_updated` (`entityType: legal`, B9): `changes = { type, language, length: { from, to } }`, never the text
 
 Read them with `GET /admin/audit-logs` (M2, above).
 

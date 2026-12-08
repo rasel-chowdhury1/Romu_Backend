@@ -69,7 +69,7 @@ describe('rate limits (per IP, 15 min)', () => {
 
   // Last: it exhausts the shared IP bucket.
   it('global limit: anonymous requests are counted per IP (100), signed-in users get their own bucket', async () => {
-    const anonymous = await hammer(120, () => request(app).get('/api/v1/settings/privacy'));
+    const anonymous = await hammer(120, () => request(app).get('/api/v1/app/legal/privacy'));
     expect(anonymous).toContain(429);
 
     // Same IP, now with an access token: not affected by the exhausted IP bucket.

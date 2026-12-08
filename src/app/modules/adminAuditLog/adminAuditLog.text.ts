@@ -86,6 +86,11 @@ export const activityPhrase = (action: string, changes: Changes): string => {
       }
       return 'started a payments export';
     }
+    // B9. The entity name says which document and language.
+    case AUDIT_ACTION.LEGAL_PUBLISHED:
+      return 'published';
+    case AUDIT_ACTION.LEGAL_UPDATED:
+      return 'updated';
     default:
       return 'made a change';
   }

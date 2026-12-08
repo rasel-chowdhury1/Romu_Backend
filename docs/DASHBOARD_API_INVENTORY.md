@@ -125,8 +125,9 @@ UI ↔ API: `iconBg`/`iconColor`/`iconType` → `color` + `iconUrl`; `sessionsCo
 
 | # | Method + path | Request | Response `data` | Page | Backend | FE | Issues |
 |---|---|---|---|---|---|---|---|
-| L1 | `GET /admin/legal/:type?lang=en\|lt` | `type`: `privacy`\|`terms` | `{ type, language, content\|null, updatedAt }` | `/dashboard/legal/*` (template leftovers, not in the sidebar) | ✅ | ⬜ | No fallback language. |
-| L2 | `PUT /admin/legal/:type` | `{ content (1–100 000), language? }`, strict | same shape | `legal/terms-privacy-edit` | ✅ | ⬜ | The backend stores **Markdown** (the app renders it); the dashboard editor is Quill (**HTML**). There is one editor for "Terms & Privacy", but the API has two documents × two languages (Issue B9). |
+| L1 | `GET /admin/legal/:type?lang=en\|lt` | `type`: `privacy`\|`terms` | `{ type, language, content\|null, updatedAt, publicUrl }` | Settings → Terms & Privacy card (B9) | ✅ | ⬜ | Any admin. No fallback language. |
+| L2 | `PUT /admin/legal/:type` | `{ content (1–100 000), language? }`, strict | same shape | Settings → Terms & Privacy card | ✅ | ⬜ | **Owner only** (B9), direct publish, audited (`legal_published` / `legal_updated`, no text); same text again = no-op. Markdown (B9 option a: plain Markdown editor with preview). |
+| L4 | `GET /legal/:type[/lt]` (public HTML, outside `/api/v1`) | none | HTML page | store listing URLs (shown with Copy in the card) | ✅ | ➖ | Server-rendered Markdown (marked + DOMPurify), CSP without scripts, EN fallback. |
 | L3 | *(none)* Help content | none | none | `legal/help`, `legal/help-edit` | ⛔ by design | none | Help FAQ is the static `help/help.content.json`, with no admin write. |
 
 ### 2.7 Endpoints the dashboard needs that don't exist
