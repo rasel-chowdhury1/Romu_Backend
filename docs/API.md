@@ -123,6 +123,26 @@ No auth. Body `{ "refreshToken": "…", "timezone": "Europe/Vilnius" }` (timezon
 
 Auth: app user. Revokes this session (its access tokens stop working at once) and stops pushes to the device. → `200 { "message": "Logged out successfully", "data": null }`.
 
+### Forgot password (6-digit email code)
+
+Three steps. Each step returns a short-lived token for the next one; send it as `Authorization: Bearer <token>`. These tokens carry a `purpose` claim, so they are rejected on every other route. They expire after `OTP_TOKEN_EXPIRE_TIME`.
+
+1. **`POST /auth/forgot-password-otpByEmail`**: no auth. Body `{ "email": "natasha@example.com" }`. It emails a 6-digit code and returns `{ "forgetToken": "<jwt>" }` (`message: "An OTP sent to your email!"`).
+   - **400** `User not found`: the email is unknown, unverified, or the account is blocked.
+   - Rate limit: 5 / 15 min per IP.
+   - Resend the code with `PATCH /otp/resend-otp`, using `Bearer <forgetToken>` (20 s cooldown; 3 / 15 min per IP).
+2. **`PATCH /auth/forgot-password-otp-match`**: auth `Bearer <forgetToken>`. Body `{ "otp": "123456" }`. Returns `{ "forgetOtpMatchToken": "<jwt>" }`.
+   - **400** `OTP did not match` or `Code expired. Please request a new one.`
+   - **429** `Too many attempts. Please request a new code.` after 5 wrong tries. Only the latest code is accepted.
+   - **400** `You are not authorised` for a missing or wrong-purpose token.
+   - Rate limit: 10 / 15 min per IP.
+3. **`PATCH /auth/forgot-password-reset`**: auth `Bearer <forgetOtpMatchToken>`. Body `{ "newPassword": "Secret123", "confirmPassword": "Secret123" }`. `newPassword` follows the sign-up rules: 8+ characters, a number and a capital letter.
+   - It consumes the code, so the token works once, then sets the password and **revokes every session** of the user. → `200 "Password reset successfully"`.
+   - **400** for any of: `Password does not match` (the two fields differ), `You are not authorised`, `OTP not verified` (the code was already used), `User not found` (blocked in the meantime).
+   - The user then signs in with `POST /auth/login`. No tokens are returned.
+
+`POST /auth/forgot-password-otpByNumber` is a legacy route: users have no phone numbers. The app must not use it.
+
 ---
 
 ## A2. Subscriptions and billing ✅
