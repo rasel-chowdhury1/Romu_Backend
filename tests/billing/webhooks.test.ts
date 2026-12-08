@@ -124,8 +124,8 @@ describe('POST /webhooks/apple', () => {
 
     expect(await sub()).toMatchObject({ status: 'active', trialEndsAt: at(7) });
     expect((await Payment.find().sort({ occurredAt: 1 }).lean()).map((p) => [p.type, p.storeTransactionId, p.grossCents])).toEqual([
-      ['new', m1.transactionId, 999],
-      ['renewal', m2.transactionId, 999],
+      ['new', m1.transactionId, 799],
+      ['renewal', m2.transactionId, 799],
     ]);
     expect(await StoreNotification.countDocuments({ processedAt: { $ne: null }, error: null })).toBe(3);
   });
@@ -158,7 +158,7 @@ describe('POST /webhooks/apple', () => {
     await sendApple('REFUND', refunded);
     await settle();
     expect(await sub()).toMatchObject({ status: 'refunded' });
-    expect(await Payment.findOne({ type: 'refund' }).lean()).toMatchObject({ grossCents: -999, netCents: -849 });
+    expect(await Payment.findOne({ type: 'refund' }).lean()).toMatchObject({ grossCents: -799, netCents: -679 });
   });
 
   it('duplicate notifications are stored and processed once', async () => {
@@ -295,7 +295,7 @@ describe('POST /webhooks/google', () => {
     await settle();
 
     expect(await gsub()).toMatchObject({ status: 'refunded', autoRenew: false });
-    expect(await Payment.findOne({ type: 'refund' }).lean()).toMatchObject({ storeTransactionId: 'GPA.3300-0000-0000-00001..0:refund', grossCents: -999 });
+    expect(await Payment.findOne({ type: 'refund' }).lean()).toMatchObject({ storeTransactionId: 'GPA.3300-0000-0000-00001..0:refund', grossCents: -799 });
 
     // The daily Voided Purchases job finds the same order: nothing new.
     google.listVoidedPurchases.mockResolvedValueOnce([

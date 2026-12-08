@@ -243,6 +243,20 @@ describe('blocked user', () => {
     expect((await User.findById(user!._id))!.blockedAt).toBeInstanceOf(Date);
   });
 
+  it('gets the same login response as an unknown email (no account enumeration)', async () => {
+    const user = await User.findOne({ email });
+    await userService.updateUserStatus(user!._id.toString(), 'blocked');
+
+    const blocked = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD }).expect(400);
+    const unknown = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'nobody@example.com', password: PASSWORD })
+      .expect(400);
+
+    expect(blocked.body.message).toBe('User not found. Please contact support.');
+    expect(unknown.body).toEqual(blocked.body);
+  });
+
   it('gets 403 on refresh if a session somehow survived the block', async () => {
     const { refreshToken } = await login();
     await User.updateOne({ email }, { status: 'blocked' }); // no session revocation

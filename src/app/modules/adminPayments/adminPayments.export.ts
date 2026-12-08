@@ -16,7 +16,7 @@ import { buildPaymentQuery, PAYMENT_SORT, PaymentFilterQuery, USER_LOOKUP } from
 // subscription ids or tokens. Same streaming and audit rules as M6a
 // (adminUsers.export.ts).
 
-// Minor units → a decimal number in the currency's own digits (refund = -9.99).
+// Minor units → a decimal number in the currency's own digits (refund = -7.99).
 export const toMajor = (minor: number, currency: string) => {
   const digits = minorUnitDigits(currency);
   return Number((minor / 10 ** digits).toFixed(digits));

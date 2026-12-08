@@ -37,11 +37,11 @@ describe('GET /app/billing/config', () => {
       plans: [
         {
           plan: 'monthly',
-          price: 9.99,
+          price: 7.99,
           apple: { productId: 'romu_monthly' },
           google: { productId: 'romu_monthly', basePlanId: 'monthly', freeTrialOfferId: 'free-trial-7d' },
         },
-        { plan: 'yearly', price: 59.99, pricePerMonth: 5, savePercent: 50, apple: { productId: 'romu_yearly' } },
+        { plan: 'yearly', price: 39.99, pricePerMonth: 3.33, savePercent: 58, apple: { productId: 'romu_yearly' } },
       ],
     });
 

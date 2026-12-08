@@ -301,38 +301,38 @@ describe('dev TEST data (step 4 seed, run on 2026-12-06)', () => {
     }));
     const [aug, sep, oct, nov, dec] = table;
     expect(aug).toMatchObject({ payments: 0, net: 0, other: [] });
-    expect(sep).toMatchObject({ payments: 2, new: 2, renewals: 0, gross: 1998, fees: 300, net: 1698, netPct: null, other: [] });
+    expect(sep).toMatchObject({ payments: 2, new: 2, renewals: 0, gross: 1598, fees: 240, net: 1358, netPct: null, other: [] });
     expect(oct).toMatchObject({
       payments: 7,
       new: 5,
       renewals: 2,
-      gross: 11993,
-      fees: 1800,
-      net: 10193,
-      netPct: 500.3,
+      gross: 8793,
+      fees: 1320,
+      net: 7473,
+      netPct: 450.3,
       other: ['GBP 899/135/764'],
     });
     expect(nov).toMatchObject({
       payments: 7,
       new: 2,
       renewals: 5,
-      gross: 10994,
-      fees: 1650,
-      net: 9344,
-      refunds: { count: 1, grossCents: -999 },
-      netPct: -8.3,
+      gross: 7994,
+      fees: 1200,
+      net: 6794,
+      refunds: { count: 1, grossCents: -799 },
+      netPct: -9.1,
       other: ['GBP 899/135/764', 'PLN 24999/3750/21249'],
     });
-    // December to date vs Nov 1–6 (3 monthly renewals, €25.47 net).
+    // December to date vs Nov 1–6 (3 monthly renewals, €20.37 net).
     expect(dec).toMatchObject({
       payments: 3,
       new: 1,
       renewals: 2,
-      gross: 7997,
-      fees: 1200,
-      net: 6797,
-      previousNet: 2547,
-      netPct: 166.9,
+      gross: 5597,
+      fees: 840,
+      net: 4757,
+      previousNet: 2037,
+      netPct: 133.5,
       other: ['GBP 899/135/764'],
     });
     expect(table.reduce((n, m) => n + m.new, 0)).toBe(10);
@@ -340,8 +340,8 @@ describe('dev TEST data (step 4 seed, run on 2026-12-06)', () => {
     expect(months[4].firstMonth).toBe('2026-09');
 
     const { earnings } = await adminOverviewService.getOverview(at, 'owner');
-    expect(earnings).toMatchObject({ month: '2026-12', netCents: 6797, otherCurrencyCount: 1 });
-    expect(earnings!.monthly.slice(-4).map((m) => m.netCents)).toEqual([1698, 10193, 9344, 6797]);
+    expect(earnings).toMatchObject({ month: '2026-12', netCents: 4757, otherCurrencyCount: 1 });
+    expect(earnings!.monthly.slice(-4).map((m) => m.netCents)).toEqual([1358, 7473, 6794, 4757]);
     expect(earnings!.changePct).toBe(dec.netPct);
   });
 });

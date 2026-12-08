@@ -106,7 +106,7 @@ No auth. Body `{ "email", "password", …client context }`.
 ```
 
 Errors:
-- **400** `User not found` (also returned for a blocked account) / `Password does not match`.
+- **400** `User not found. Please contact support.` (the exact same body for an unknown email and a blocked account, so the response does not reveal whether an account exists) / `Password does not match`.
 - **403** `Please verify your email before logging in`.
 
 Rate limit: 10 / 15 min per IP.
@@ -180,15 +180,15 @@ Romù Premium is sold only through the App Store and Google Play. The backend:
     "trialDays": 7,
     "plans": [
       {
-        "plan": "monthly", "productId": "romu_monthly", "price": 9.99, "period": "month",
+        "plan": "monthly", "productId": "romu_monthly", "price": 7.99, "period": "month",
         "apple": { "productId": "romu_monthly" },
         "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" }
       },
       {
-        "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
+        "plan": "yearly", "productId": "romu_yearly", "price": 39.99, "period": "year",
         "apple": { "productId": "romu_yearly" },
         "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
-        "pricePerMonth": 5, "savePercent": 50
+        "pricePerMonth": 3.33, "savePercent": 58
       }
     ],
     "appAccountToken": "e87725e1-1caf-4574-a28d-a955e4a5918c"
@@ -327,7 +327,7 @@ Returns the **live** subscription, otherwise the **most recent** one (so the scr
 | `endsAt` | "Cancels 4 Jan" / "Ended …": set when it won't renew or has ended, else `null` |
 | `trialEndsAt` | when the free trial ends / ended (`null` if there was no trial) |
 | `trial` | `{ day, days, endsAt }` only while `status = trial` ("Day 2 of 7", counted in the user's timezone), else `null` |
-| `price` | `{ amountCents, currency, period }`: the last charge, else the list price (EUR 9.99 = `999`) |
+| `price` | `{ amountCents, currency, period }`: the last charge, else the list price (EUR 7.99 = `799`) |
 | `environment` | `production` / `sandbox` (TestFlight, sandbox and license-tester purchases) |
 | `manageUrl` | open for "Manage in App Store" / Google Play subscription page |
 
@@ -685,7 +685,7 @@ What the dashboard needs versus what exists today:
 
 - **Auth:** admin.
 - **Status codes:** 200, 401.
-- **Read-only:** prices come from server config (`editable: false`); the real prices are set in App Store Connect and Google Play Console. The monthly price is still an open product question (SPEC §10).
+- **Read-only:** prices come from server config (`editable: false`); the real prices are set in App Store Connect and Google Play Console. Prices confirmed by the client (SPEC §10): €7.99 monthly, €39.99 yearly, 7-day trial.
 
 ```json
 {
@@ -693,13 +693,13 @@ What the dashboard needs versus what exists today:
   "data": {
     "currency": "EUR", "trialDays": 7, "editable": false,
     "plans": [
-      { "plan": "monthly", "productId": "romu_monthly", "price": 9.99, "period": "month",
+      { "plan": "monthly", "productId": "romu_monthly", "price": 7.99, "period": "month",
         "apple": { "productId": "romu_monthly" },
         "google": { "productId": "romu_monthly", "basePlanId": "monthly", "freeTrialOfferId": "free-trial-7d" } },
-      { "plan": "yearly", "productId": "romu_yearly", "price": 59.99, "period": "year",
+      { "plan": "yearly", "productId": "romu_yearly", "price": 39.99, "period": "year",
         "apple": { "productId": "romu_yearly" },
         "google": { "productId": "romu_yearly", "basePlanId": "yearly", "freeTrialOfferId": "free-trial-7d" },
-        "pricePerMonth": 5, "savePercent": 50 }
+        "pricePerMonth": 3.33, "savePercent": 58 }
     ]
   }
 }
@@ -740,7 +740,7 @@ Production payments only (D2), newest first (`occurredAt`, then `_id`), on the `
 `limiter.exportLimiter` (10 / 15 min per IP) → `adminAuth('owner')` → the list's query without `page` / `limit` (strict, 400 otherwise). Streams **every** matching payment in the list's order. Same mechanics as M6a (B3): cursor with backpressure, closed on abort, connection cut on a mid-stream error, UTF-8 BOM, RFC 4180, formula escaping (`= + - @` TAB CR text gets a `'`), `text/csv; charset=utf-8`, `no-store`.
 
 - **File name:** `romu-payments-YYYY-MM.csv` with `month`, otherwise `romu-payments-YYYY-MM-DD.csv` (UTC date).
-- **Columns:** Payment ID, Date (UTC), Type, Plan, Store, Currency, Gross, Est. store fee, Est. net, Country, Customer email, Customer name, Deleted user (`yes`/`no`). Amounts are decimal numbers in the currency's own digits (a refund is `-9.99`, JPY has none).
+- **Columns:** Payment ID, Date (UTC), Type, Plan, Store, Currency, Gross, Est. store fee, Est. net, Country, Customer email, Customer name, Deleted user (`yes`/`no`). Amounts are decimal numbers in the currency's own digits (a refund is `-7.99`, JPY has none).
 - **Audit (D4), fail closed:** before the first byte, `entityType: 'export'`, `action: 'payments_exported'`, `entityName: 'Payments'`, `changes: { filters: { month?, store?, type?, search?: true }, rowCount: null, completed: false }`. It's updated with `rowCount` / `completed` when the stream ends. **The search term is never stored**, only `search: true` (it's usually an email). A failed audit write is a JSON 500 and nothing is sent. The feed reads "Amanda exported 10 payments" ("started a payments export" when cut off).
 
 ### `GET /admin/earnings/summary` ✅ (M5)

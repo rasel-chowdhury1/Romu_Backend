@@ -475,7 +475,9 @@ Use this as the checklist when building each API module.
 
 The two PDFs disagree in a few places. Settle these with the designer or client before coding, because several change the schema.
 
-- [x] **Monthly price**: app Profile and Subscription show €9.99/month; admin Settings and Earnings show €11.99. *Owner default (2026-12-06; the client may change it later): €9.99 monthly, €59.99 yearly (€5.00/month, save 50%), 7-day trial. App Store Connect and Google Play Console prices must be set to match.*
+- [x] **Monthly price**: app Profile and Subscription show €9.99/month; admin Settings and Earnings show €11.99. *Client confirmed (2026-12-08): €7.99 monthly, €39.99 yearly (shown as €3.33/month, save 58%), 7-day trial unchanged. App Store Connect and Google Play Console prices must be set to match.*
+- [x] **Audio file size**: how large are the meditation audio files? *Client confirmed (2026-12-08): usually ~30 MB. The 200 MB upload limit stays.*
+- [x] **Login message for blocked accounts**: "User not found" or "Account blocked"? *Client confirmed (2026-12-08): password login answers "User not found. Please contact support." for both an unknown email and a blocked account (same status and body), so the response does not reveal whether an account exists.*
 - [x] **Breathing session lengths**: the admin breathing editor shows per-exercise 1/3/5/10 min toggles. *Decided: no per-exercise field; every breathing exercise offers the same lengths, 1, 3 and 5 min (one shared constant). The toggle will be removed from the design.*
 - [ ] **Breathing categories**: the app's breathing sheet groups exercises as Calm down / Focus / Sleep, but the admin breathing editor has no category field. Add `category_id` to `breathing_details`, or drop the grouping?
 - [ ] **Onboarding goals vs categories**: onboarding offers 6 goals (Anxiety, Panic, Racing thoughts, Anger/tension, Sleep, Breathwork); Library has 4 categories. How does a goal map to recommendations?

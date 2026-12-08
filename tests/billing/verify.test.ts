@@ -74,11 +74,11 @@ afterAll(disconnectTestDb);
 
 describe('money', () => {
   it('converts store prices to minor units and estimates the fee', () => {
-    expect(appleMilliunitsToMinor(9990, 'EUR')).toBe(999);
+    expect(appleMilliunitsToMinor(7990, 'EUR')).toBe(799);
     expect(appleMilliunitsToMinor(1200000, 'JPY')).toBe(1200);
-    expect(googleMoneyToMinor({ units: '59', nanos: 990000000 }, 'EUR')).toBe(5999);
-    expect(splitStoreFee(999)).toEqual({ grossCents: 999, storeFeeCents: 150, netCents: 849 });
-    expect(splitStoreFee(-999)).toEqual({ grossCents: -999, storeFeeCents: -150, netCents: -849 });
+    expect(googleMoneyToMinor({ units: '39', nanos: 990000000 }, 'EUR')).toBe(3999);
+    expect(splitStoreFee(799)).toEqual({ grossCents: 799, storeFeeCents: 120, netCents: 679 });
+    expect(splitStoreFee(-799)).toEqual({ grossCents: -799, storeFeeCents: -120, netCents: -679 });
     expect([toCountryCode('LTU'), toCountryCode('lt'), toCountryCode('XXX'), toCountryCode(null)]).toEqual(['LT', 'LT', undefined, undefined]);
   });
 });
@@ -121,8 +121,8 @@ describe('POST /app/billing/verify (Apple)', () => {
 
     const payments = await Payment.find().sort({ occurredAt: 1 }).lean();
     expect(payments.map((p) => [p.type, p.storeTransactionId, p.grossCents, p.storeFeeCents, p.netCents, p.currency, p.country])).toEqual([
-      ['new', month1.transactionId, 999, 150, 849, 'EUR', 'LT'],
-      ['renewal', month2.transactionId, 999, 150, 849, 'EUR', 'LT'],
+      ['new', month1.transactionId, 799, 120, 679, 'EUR', 'LT'],
+      ['renewal', month2.transactionId, 799, 120, 679, 'EUR', 'LT'],
     ]);
     expect(payments[0]).toMatchObject({ customerEmail: 'natasha@example.com', environment: 'production', plan: 'monthly' });
     expect(await subscription()).toMatchObject({ status: 'active', trialEndsAt: at(7) });
@@ -163,9 +163,9 @@ describe('POST /app/billing/verify (Apple)', () => {
     const refund = await Payment.findOne({ type: 'refund' }).lean();
     expect(refund).toMatchObject({
       storeTransactionId: `${paid.transactionId}:refund`,
-      grossCents: -999,
-      storeFeeCents: -150,
-      netCents: -849,
+      grossCents: -799,
+      storeFeeCents: -120,
+      netCents: -679,
       occurredAt: at(12),
     });
   });
@@ -194,7 +194,7 @@ describe('POST /app/billing/verify (Apple)', () => {
     const paid = applePaidMonth(1, { appAccountToken: accountToken, environment: 'sandbox' });
     const res = await appleVerify(paid).expect(200);
     expect(res.body.data.subscription).toMatchObject({ isActive: true, environment: 'sandbox' });
-    expect(await Payment.findOne().lean()).toMatchObject({ environment: 'sandbox', grossCents: 999 });
+    expect(await Payment.findOne().lean()).toMatchObject({ environment: 'sandbox', grossCents: 799 });
 
     const other = await signIn('prod@example.com');
     const prod = applePaidMonth(1, {
@@ -209,9 +209,9 @@ describe('POST /app/billing/verify (Apple)', () => {
     const month = charge!.occurredAt.toISOString().slice(0, 7);
     const { eur, otherCurrencies } = await adminEarningsService.getSummary({ month }, new Date('2100-01-01T00:00:00Z'));
     expect(eur.current).toMatchObject({
-      grossCents: 999,
-      storeFeeCents: 150,
-      netCents: 849,
+      grossCents: 799,
+      storeFeeCents: 120,
+      netCents: 679,
       payments: 1,
       refunds: { count: 0, grossCents: 0 },
     });
@@ -239,7 +239,7 @@ describe('POST /app/billing/verify (Google)', () => {
     expect(await Payment.findOne().lean()).toMatchObject({
       type: 'new',
       storeTransactionId: 'GPA.3300-0000-0000-00001..0',
-      grossCents: 999,
+      grossCents: 799,
       country: 'LT',
     });
   });
@@ -318,7 +318,7 @@ describe('screens and account deletion', () => {
       renewsAt: paid.expiresDate!.toISOString(),
       endsAt: null,
       trial: null,
-      price: { amountCents: 999, currency: 'EUR', period: 'month' },
+      price: { amountCents: 799, currency: 'EUR', period: 'month' },
       manageUrl: 'https://apps.apple.com/account/subscriptions',
     });
 

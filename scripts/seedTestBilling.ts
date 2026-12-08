@@ -54,7 +54,7 @@ type PlanKey = 'monthly' | 'yearly';
 const PERIOD_MONTHS: Record<PlanKey, number> = { monthly: 1, yearly: 12 };
 const PRODUCT: Record<PlanKey, string> = { monthly: 'romu_monthly', yearly: 'romu_yearly' };
 // Store prices (EUR list prices; others are what a local storefront could charge).
-const EUR = { monthly: { units: '9', nanos: 990000000 }, yearly: { units: '59', nanos: 990000000 } };
+const EUR = { monthly: { units: '7', nanos: 990000000 }, yearly: { units: '39', nanos: 990000000 } };
 
 interface Ctx {
   userId: string;
@@ -111,7 +111,7 @@ const appleSeries = (s: AppleSeries, token: string): AppleTransaction[] => {
         purchaseDate: addMonths(firstPaid, step * k),
         expiresDate: addMonths(firstPaid, step * (k + 1)),
         isFreeTrial: false,
-        price: s.price ?? (s.plan === 'monthly' ? 9990 : 59990),
+        price: s.price ?? (s.plan === 'monthly' ? 7990 : 39990),
       }),
     );
   }

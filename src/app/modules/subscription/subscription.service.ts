@@ -107,7 +107,7 @@ const getLatestSummary = async (userId: Id, now = new Date()): Promise<Subscript
 };
 
 // Paywall / Settings plans with the per-store product ids. The yearly plan
-// also gets its monthly equivalent and saving ("€5.00 / month", "SAVE 58%").
+// also gets its monthly equivalent and saving ("€3.33 / month", "SAVE 58%").
 const planCatalog = () => {
   const { currency, trialDays, plans } = SUBSCRIPTION_PLAN_CONFIG;
   const monthly = plans.find((p) => p.plan === 'monthly')!.price;

@@ -15,13 +15,16 @@ import { OTPVerifyAndCreateUserProps } from '../user/user.service';
 import { authSessionService } from '../authSession/authSession.service';
 import { TClientContext } from '../authSession/authSession.interface';
 import { TLogin } from './auth.interface';
+import { LOGIN_USER_NOT_FOUND } from './auth.constant';
 
 // Login
 const login = async (payload: TLogin & TClientContext) => {
+  // Only active users: an unknown email and a blocked account get the same
+  // message, so the response doesn't reveal whether an account exists.
   const user = await User.isUserActive(payload?.email);
 
   if (!user) {
-    throw new AppError(httpStatus.BAD_REQUEST, 'User not found');
+    throw new AppError(httpStatus.BAD_REQUEST, LOGIN_USER_NOT_FOUND);
   }
 
   // Apple/Google-only accounts have no password.

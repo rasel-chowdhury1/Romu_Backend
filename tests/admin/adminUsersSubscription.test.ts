@@ -69,7 +69,7 @@ const applePaid = (tag: string, ends: Date, extra: Partial<AppleTransaction> = {
   originalPurchaseDate: new Date(ends.getTime() - 30 * DAY),
   expiresDate: ends,
   isFreeTrial: false,
-  price: 9990,
+  price: 7990,
   ...extra,
 });
 
@@ -213,12 +213,12 @@ describe('M3 status rule', () => {
     const detail = await adminUsersService.getUser(String(id));
     expect(detail.subscription).toMatchObject({ store: 'google', plan: 'yearly', currentPeriodEnd: at(365) });
     // First charge = the older Apple subscription's.
-    expect(detail.firstPayment).toMatchObject({ store: 'apple', plan: 'monthly', grossCents: 999, currency: 'EUR' });
+    expect(detail.firstPayment).toMatchObject({ store: 'apple', plan: 'monthly', grossCents: 799, currency: 'EUR' });
   });
 
   it('prefers a live subscription over a non-live one that ends later', async () => {
     const id = await user('mixed');
-    await apple(id, 5, applePaid('mixed-old', at(300), { productId: 'romu_yearly', price: 59990 }), { autoRenew: false });
+    await apple(id, 5, applePaid('mixed-old', at(300), { productId: 'romu_yearly', price: 39990 }), { autoRenew: false });
     await google(id, 'G-mixed', googlePaidFor('mixed', at(20)));
 
     const { data } = await adminUsersService.listUsers({});
@@ -228,7 +228,7 @@ describe('M3 status rule', () => {
   it('shows the latest ended subscription when none is live', async () => {
     const id = await user('ended');
     await apple(id, 2, applePaid('ended-a', at(-40)), { autoRenew: false });
-    await apple(id, 2, applePaid('ended-b', at(-5), { productId: 'romu_yearly', price: 59990 }), { autoRenew: false });
+    await apple(id, 2, applePaid('ended-b', at(-5), { productId: 'romu_yearly', price: 39990 }), { autoRenew: false });
 
     const { data } = await adminUsersService.listUsers({});
     expect(data[0]).toMatchObject({ subscriptionStatus: 'expired', plan: 'yearly', currentSubscription: { endsAt: at(-5) } });
