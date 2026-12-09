@@ -41,7 +41,7 @@ How the Content Studio dashboard (`../romu-dashboard`) moves from mock data to t
 
 - `src/lib/api/config.ts` reads `NEXT_PUBLIC_BASE_URL`, which is already in `.env.example`. Remove the unused keys (`NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_GOOGLE_API`) only with approval.
 - **Recommended: same-origin proxy.** Add a Next.js `rewrites()` rule in `next.config.ts`: `/api/v1/:path*` → `${BACKEND_URL}/api/v1/:path*`. This needs no new dependency.
-- **Why the proxy:** the refresh cookie is `SameSite=Lax`, with `Path=/api/v1/admin/auth`. A dashboard on `localhost:3000` calling `10.10.28.45:7010` is cross-site, so the browser won't send the cookie on `fetch`.
+- **Why the proxy:** the refresh cookie is `SameSite=Lax`, with `Path=/api/v1/admin/auth`. A dashboard on `localhost:3000` calling `http://<LAN IP>:7010` is cross-site, so the browser won't send the cookie on `fetch`.
   - With the proxy, the browser only ever talks to the dashboard origin, so the cookie works in dev and prod.
   - CORS is no longer involved.
 - **Upload caveat (resolved in P7, 2026-12-05):** audio uploads go up to 200 MB. Next 16 caps proxied bodies at 10 MB and times out after 30 s, so `next.config.ts` sets `experimental.proxyClientMaxBodySize: "210mb"` and `proxyTimeout: 10 min` (both global). Transfers are still capped at 300 s by Node's `requestTimeout` (408). Production: the reverse proxy in front needs matching body/timeout limits. If uploads must be larger or slower, (B) set `CORS_ORIGINS` and send uploads straight to the API with the Bearer token, or (C) add presigned S3 uploads plus a "finalize" endpoint.
