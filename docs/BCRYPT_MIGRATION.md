@@ -75,7 +75,7 @@ Run from `Romu_Backend/`, in PowerShell.
    ```powershell
    $env:BCRYPT_SALT_ROUNDS='12'; npm run migrate:rehash-owner:apply
    ```
-5. **Config:** in `.env`, set `BCRYPT_SALT_ROUNDS=12` and `STUDIO_URL=http://localhost:3000`. Use `http://10.10.28.45:3000` instead if reset links will be opened from other machines. Then restart `npm run dev`. The startup warning must be gone.
+5. **Config:** in `.env`, set `BCRYPT_SALT_ROUNDS=12` and `STUDIO_URL=http://localhost:3000`. Use `http://<LAN IP>:3000` instead if reset links will be opened from other machines. Then restart `npm run dev`. The startup warning must be gone.
 6. **Verify:**
    - `npm run check:bcrypt-costs` shows `admins: $2b$12$ ×1` and no warning.
    - Admin sign-in takes under 1 s, directly and through the dashboard proxy.
