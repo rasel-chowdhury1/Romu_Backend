@@ -1,6 +1,7 @@
 import config from "../config";
 import { sendEmail } from "./mailSender";
 import { escapeHtml } from "./escapeHtml";
+import { logger } from "./logger";
 
 interface OtpSendEmailParams {
   sentTo: string;
@@ -40,6 +41,13 @@ const otpSendEmail = async ({
   otp,
   expiredAt,
 }: OtpSendEmailParams): Promise<void> => {
+  // Development only: print the code, so test sign-ups (…@example.com, no inbox) can be finished.
+  // Every 6-digit code goes through here (signup, resend, forgot password, email change).
+  // Never run a deployed server with NODE_ENV=development.
+  if (config.NODE_ENV === 'development') {
+    logger.info(`[dev] verification code for ${sentTo}: ${otp}`);
+  }
+
   const body = `
     <p>Hello${name ? ` <strong>${escapeHtml(name)}</strong>` : ''},</p>
     <p>Use this code to continue. It is valid for a limited time.</p>

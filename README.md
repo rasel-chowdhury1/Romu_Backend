@@ -50,6 +50,8 @@ On boot the server connects to MongoDB, creates the owner Content Studio admin f
 
 Sign-in endpoints accept `device` (`platform`, `model`, `osVersion`, `appVersion`, `pushToken`, and the `deviceId` returned earlier), `rememberMe` (90-day instead of 30-day refresh token) and `timezone`. Access tokens last 15 minutes.
 
+**Codes in development:** with `NODE_ENV=development`, every emailed 6-digit code (signup, resend, forgot password, email change) is also logged: `[dev] verification code for <email>: 123456` in the `npm run dev` terminal and `logs/combined-*.log`. Test accounts such as `test.signup01@example.com` need no inbox. Never deploy with `NODE_ENV=development`.
+
 ### Content Studio in short
 
 The admin dashboard has its own accounts (`admins`), sessions and token secret; it never shares tokens with the app. Everything is under `/api/v1/admin` (contracts in [docs/API.md](docs/API.md#content-studio-admin)):
