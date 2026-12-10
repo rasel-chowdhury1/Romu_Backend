@@ -9,7 +9,7 @@ import handleCastError from '../error/CastError';
 import AppError from '../error/AppError';
 import { MulterError } from 'multer';
 import handelMulterError from '../error/MulterError';
-import { errorLineLogger } from '../utils/logger';
+import { errorLineLogger, logger } from '../utils/logger';
 
 // Express recognises error handlers by their four parameters, so `_next` stays.
 const globalErrorHandler: ErrorRequestHandler = (err, req, res, _next) => {
@@ -66,6 +66,13 @@ const globalErrorHandler: ErrorRequestHandler = (err, req, res, _next) => {
         message: err?.message,
       },
     ];
+  }
+
+  // Server errors also go to the console logger (terminal / stdout, and the
+  // logs/error-* files), with the stack: app.log below is file-only, so a 500
+  // used to leave nothing in the `npm run dev` output.
+  if (statusCode >= 500) {
+    logger.error(`${req.method} ${req.originalUrl} → ${statusCode}: ${err?.stack || message}`);
   }
 
   // Ensure we are logging the error details into app.log

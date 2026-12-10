@@ -3,6 +3,7 @@ import { createServer, Server } from 'http';
 import mongoose from 'mongoose';
 import app from './app';
 import config from './app/config';
+import { checkConfig } from './app/config/checkConfig';
 import createDefaultAdmin from './app/DB/createDefaultAdmin';
 import { sweepUploadTmpDir } from './app/middleware/diskUpload';
 import { logger } from './app/utils/logger';
@@ -37,6 +38,11 @@ const warnAboutConfig = () => {
 
 async function main() {
   try {
+    // Missing or invalid env keys stop the server here, not mid-request.
+    const configProblems = checkConfig();
+    if (configProblems.length) {
+      throw new Error(`invalid configuration:\n  - ${configProblems.join('\n  - ')}`);
+    }
     warnAboutConfig();
 
     const dbStartTime = Date.now();

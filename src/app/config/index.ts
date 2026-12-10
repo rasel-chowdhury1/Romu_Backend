@@ -36,6 +36,11 @@ const storage = {
   publicMediaBaseUrl: process.env.PUBLIC_MEDIA_BASE_URL,
 };
 
+// Used when the env key is unset or empty (an empty value used to reach
+// jwt.sign and fail signup / password reset with a 500).
+export const DEFAULT_OTP_TOKEN_EXPIRY = '20m'; // signup / reset step tokens
+export const DEFAULT_OTP_EXPIRE_MINUTES = '10'; // the 6-digit codes
+
 // In-app purchases (docs/BILLING.md). A PEM key may arrive with literal
 // backslash-n sequences from an env file.
 const multiline = (value?: string) => value?.replace(/\\n/g, '\n');
@@ -93,8 +98,8 @@ export default {
   nodemailer_host_email: process.env.NODEMAILER_HOST_EMAIL,
   nodemailer_host_pass: process.env.NODEMAILER_HOST_PASS,
   contact_email: process.env.CONTACT_EMAIL,
-  otp_expire_time: process.env.OTP_EXPIRE_TIME,
-  otp_token_expire_time: process.env.OTP_TOKEN_EXPIRE_TIME,
+  otp_expire_time: process.env.OTP_EXPIRE_TIME || DEFAULT_OTP_EXPIRE_MINUTES,
+  otp_token_expire_time: process.env.OTP_TOKEN_EXPIRE_TIME || DEFAULT_OTP_TOKEN_EXPIRY,
   storage,
   logo_url: process.env.LOGO_URL,
   backend_url: process.env.BACKEND_URL,

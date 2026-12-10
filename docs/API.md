@@ -125,7 +125,7 @@ Auth: app user. Revokes this session (its access tokens stop working at once) an
 
 ### Forgot password (6-digit email code)
 
-Three steps. Each step returns a short-lived token for the next one; send it as `Authorization: Bearer <token>`. These tokens carry a `purpose` claim, so they are rejected on every other route. They expire after `OTP_TOKEN_EXPIRE_TIME`. Codes expire after `OTP_EXPIRE_TIME` minutes (10).
+Three steps. Each step returns a short-lived token for the next one; send it as `Authorization: Bearer <token>`. These tokens carry a `purpose` claim, so they are rejected on every other route. They expire after `OTP_TOKEN_EXPIRE_TIME` (default 20 minutes). Codes expire after `OTP_EXPIRE_TIME` minutes (default 10). The signup token of `POST /users/create` follows the same rules.
 
 Token errors (steps 2, 3 and resend): **401** `Authorization token is missing` (no header); **403** `You are not authorized!` (expired or badly signed token); **400** `You are not authorised` (a valid token from another step, or an access token; on resend the message is `Token data is not valid`).
 
